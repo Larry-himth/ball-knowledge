@@ -1,0 +1,34 @@
+import type { Metadata } from "next";
+import "./globals.css";
+import { SiteHeader } from "@/components/site-header";
+
+export const metadata: Metadata = {
+  title: "0% Ball Knowledge, 100% Rant Awards",
+  description: "A private awards night for the group chat. Cast your votes and join the reveal.",
+};
+
+const themeScript = `
+(() => {
+  try {
+    const saved = localStorage.getItem("rant-awards-theme") || "system";
+    const dark = saved === "dark" || (saved === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  } catch {
+    document.documentElement.dataset.theme = "light";
+  }
+})();`;
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <html lang="en" data-theme="light" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
+      <body>
+        <SiteHeader />
+        <main className="page-shell main-content">{children}</main>
+        <footer className="footer">
+          <div className="page-shell">Made for the group chat. Times shown in East Africa Time (EAT, UTC+3).</div>
+        </footer>
+      </body>
+    </html>
+  );
+}

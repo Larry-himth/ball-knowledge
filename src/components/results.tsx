@@ -1,0 +1,218 @@
+"use client";
+
+import { toBlob } from "html-to-image";
+import { useEffect, useRef, useState } from "react";
+
+type ResultNominee = {
+  id: string;
+  name: string;
+  photo_url: string | null;
+  citation: string;
+  votes: number;
+  percentage: number;
+  place: number;
+  tied: boolean;
+  winner: boolean;
+};
+type ResultCategory = {
+  id: string;
+  title: string;
+  description: string;
+  totalVotes: number;
+  tied: boolean;
+  nominees: ResultNominee[];
+  winners: ResultNominee[];
+};
+type ResultsData = {
+  categories: ResultCategory[];
+  stats: {
+    registeredVoters: number;
+    participatingVoters: number;
+    mostDominantWinner: { categoryTitle: string; nomineeName: string; percentage: number; tied: boolean } | null;
+    closestRace: { title: string; margin: number; totalVotes: number } | null;
+  };
+};
+
+function Photo({ src, name }: { src: string | null; name: string }) {
+  return src ? <img className="nominee-photo" src={src} alt="" loading="lazy" decoding="async" /> : <span className="nominee-photo nominee-placeholder" aria-hidden="true">{name.slice(0, 1)}</span>;
+}
+
+function ordinal(place: number): string {
+  const suffix = place % 100 >= 11 && place % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[place % 10] ?? "th";
+  return `${place}${suffix}`;
+}
+
+function WinnerShare({ category, nominee }: { category: ResultCategory; nominee: ResultNominee }) {
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [message, setMessage] = useState("");
+
+  async function share() {
+    if (!cardRef.current) return;
+    setMessage("");
+    try {
+      const blob = await toBlob(cardRef.current, { pixelRatio: 2, cacheBust: true });
+      if (!blob) throw new Error("Image could not be generated.");
+      const file = new File([blob], "rant-awards-winner.png", { type: "image/png" });
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ title: `${category.title} winner`, text: `${nominee.name} — ${category.title}`, files: [file] });
+      } else {
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = "rant-awards-winner.png";
+        anchor.click();
+        URL.revokeObjectURL(url);
+        setMessage("Winner card downloaded. Share it to the group chat.");
+      }
+    } catch {
+      setMessage("Could not create the share image. Check the nominee photo URL or try downloading again.");
+    }
+  }
+
+  return (
+    <>
+      <div className="winner-share" ref={cardRef}>
+        <div className="eyebrow">0% Ball Knowledge, 100% Rant Awards</div>
+        <h2>{category.title}</h2>
+        {nominee.photo_url && <img src={nominee.photo_url} alt="" style={{ width: 120, height: 120, objectFit: "cover", borderRadius: "50%" }} />}
+        <h1 style={{ margin: "12px 0", fontSize: 34 }}>{nominee.name}</h1>
+        <p>{category.tied ? "CO-WINNER" : "THE WINNER"} · {nominee.percentage}% of votes</p>
+      </div>
+      <button className="button button-secondary button-small" onClick={() => void share()}>Share winner card</button>
+      {message && <p className="muted small" role="status">{message}</p>}
+    </>
+  );
+}
+
+function ResultCard({ category }: { category: ResultCategory }) {
+  return (
+    <article className="card">
+      <div className="section-heading" style={{ marginTop: 0 }}>
+        <div><h2>{category.title}</h2>{category.description && <p className="muted small">{category.description}</p>}</div>
+        <span className="muted small">{category.totalVotes} votes</span>
+      </div>
+      {category.tied && <p className="notice">It’s a tie — co-winners share the award.</p>}
+      {category.nominees.map((nominee) => (
+        <div key={nominee.id} className={`results-nominee ${nominee.winner ? "gold-card" : ""}`}>
+          <span className="rank">{nominee.winner ? "🏆" : `${nominee.tied ? "T-" : ""}${ordinal(nominee.place)}`}</span>
+          <Photo src={nominee.photo_url} name={nominee.name} />
+          <div><strong>{nominee.name}</strong>{nominee.winner && <div className="winner-label">{category.tied ? "CO-WINNER" : "WINNER"}</div>}{nominee.citation && <div className="muted small">{nominee.citation}</div>}</div>
+          <div className="results-score">{nominee.votes}<div className="muted small">{nominee.percentage}%</div></div>
+        </div>
+      ))}
+      {!category.nominees.length && <p className="muted">No nominees were added for this category.</p>}
+      {category.winners.map((winner) => <WinnerShare key={winner.id} category={category} nominee={winner} />)}
+      {!category.winners.length && category.nominees.length > 0 && <p className="muted small">No votes were cast in this category.</p>}
+    </article>
+  );
+}
+
+function Ceremony({ categories }: { categories: ResultCategory[] }) {
+  const [index, setIndex] = useState(0);
+  const [winnerRevealed, setWinnerRevealed] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const category = categories[index];
+  if (finished || !category) {
+    return <section className="card"><h2>That’s a wrap.</h2><p className="muted">The group chat can now argue about the results in full.</p><button className="button button-primary" onClick={() => { setIndex(0); setWinnerRevealed(false); setFinished(false); }}>Replay ceremony</button></section>;
+  }
+  const last = index === categories.length - 1;
+  function advance() {
+    if (!winnerRevealed) setWinnerRevealed(true);
+    else if (last) setFinished(true);
+    else { setIndex(index + 1); setWinnerRevealed(false); }
+  }
+  return (
+    <section className="card" aria-live="polite">
+      <div className="eyebrow">Envelope {index + 1} of {categories.length}</div>
+      <h2 style={{ fontSize: 32 }}>{category.title}</h2>
+      {!winnerRevealed ? (
+        <>
+          <p className="muted">The nominees are…</p>
+          {category.nominees.map((nominee) => <div key={nominee.id} className="results-nominee"><Photo src={nominee.photo_url} name={nominee.name} /><strong>{nominee.name}</strong></div>)}
+          {!category.nominees.length && <p className="muted">No nominees were listed.</p>}
+        </>
+      ) : (
+        <>
+          {category.tied && <p className="notice">A tie! We have co-winners.</p>}
+          {category.winners.length ? category.winners.map((winner) => (
+            <div className="gold-card card" key={winner.id} style={{ textAlign: "center", margin: "18px 0" }}>
+              <div className="winner-label">🏆 {category.tied ? "CO-WINNER" : "THE WINNER"}</div>
+              <Photo src={winner.photo_url} name={winner.name} />
+              <h3>{winner.name}</h3>
+              <strong>{winner.votes} votes · {winner.percentage}%</strong>
+            </div>
+          )) : <p className="notice">No votes were cast in this category.</p>}
+          {category.nominees.filter((nominee) => !nominee.winner).map((nominee) => (
+            <div key={nominee.id} className="results-nominee"><span className="rank">{nominee.tied ? "T-" : ""}{ordinal(nominee.place)}</span><Photo src={nominee.photo_url} name={nominee.name} /><strong>{nominee.name}</strong><span className="results-score">{nominee.votes} · {nominee.percentage}%</span></div>
+          ))}
+        </>
+      )}
+      <div className="row-actions">
+        <button className="button button-primary" onClick={advance}>{!winnerRevealed ? "Reveal the winner" : last ? "Finish ceremony" : "Next category"}</button>
+        <span className="muted small">{winnerRevealed ? "Winner revealed" : "No counts until the envelope opens"}</span>
+      </div>
+    </section>
+  );
+}
+
+function Recap({ data }: { data: ResultsData }) {
+  const turnout = data.stats.registeredVoters
+    ? Math.round(data.stats.participatingVoters / data.stats.registeredVoters * 100)
+    : 0;
+  return (
+    <div className="grid">
+      <section className="grid grid-two">
+        <div className="card"><div className="muted small">Overall turnout</div><div className="stat">{turnout}%</div><p className="muted small">{data.stats.participatingVoters} of {data.stats.registeredVoters} registered voters submitted a ballot.</p></div>
+        <div className="card"><div className="muted small">Most dominant winner</div>{data.stats.mostDominantWinner ? <><div className="stat">{data.stats.mostDominantWinner.percentage}%</div><p>{data.stats.mostDominantWinner.nomineeName} · {data.stats.mostDominantWinner.categoryTitle}</p></> : <p className="muted">No votes were recorded.</p>}</div>
+        <div className="card"><div className="muted small">Closest race</div>{data.stats.closestRace ? <><div className="stat">{data.stats.closestRace.margin} vote{data.stats.closestRace.margin === 1 ? "" : "s"}</div><p>{data.stats.closestRace.title}</p></> : <p className="muted">No close races to report.</p>}</div>
+      </section>
+      <section className="card"><h2>All the winners</h2><div className="grid grid-two">{data.categories.map((category) => <div key={category.id} className="gold-card card"><div className="eyebrow">{category.title}</div>{category.winners.length ? category.winners.map((winner) => <p key={winner.id}><strong>🏆 {winner.name}</strong>{category.tied && <span className="muted small"> · Co-winner</span>}</p>) : <p className="muted">No votes cast</p>}</div>)}</div></section>
+    </div>
+  );
+}
+
+export function Results() {
+  const [data, setData] = useState<ResultsData | null>(null);
+  const [event, setEvent] = useState<{ revealAt: string | null; resultsRevealed: boolean } | null>(null);
+  const [mode, setMode] = useState<"ceremony" | "recap">("ceremony");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    async function load() {
+      try {
+        const response = await fetch("/api/results");
+        if (response.ok) {
+          setData(await response.json());
+          return;
+        }
+        if (response.status !== 403) {
+          setError("Results could not be loaded. Please try again later.");
+          return;
+        }
+        const eventResponse = await fetch("/api/event");
+        if (!eventResponse.ok) throw new Error("Event schedule is unavailable.");
+        setEvent(await eventResponse.json());
+      } catch {
+        setError("Results could not be loaded. Please try again later.");
+      }
+    }
+    void load();
+  }, []);
+
+  if (!data) return error ? <p className="notice notice-error" role="alert">{error}</p> : (
+    <section className="card" role="status">
+      {!event ? <p>Checking the envelopes…</p> : <><h2>Still under wraps.</h2><p className="muted">The results are locked until the scheduled reveal{event.revealAt ? ` at ${new Intl.DateTimeFormat("en", { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Kampala" }).format(new Date(event.revealAt))} EAT` : ""}.</p></>}
+    </section>
+  );
+
+  return (
+    <div className="grid" style={{ gap: 18 }}>
+      <div className="toolbar">
+        <button className={`button button-small ${mode === "ceremony" ? "button-primary" : "button-secondary"}`} onClick={() => setMode("ceremony")}>Reveal ceremony</button>
+        <button className={`button button-small ${mode === "recap" ? "button-primary" : "button-secondary"}`} onClick={() => setMode("recap")}>Full recap</button>
+      </div>
+      {mode === "ceremony" ? <Ceremony categories={data.categories} /> : <Recap data={data} />}
+      {mode === "recap" && data.categories.map((category) => <ResultCard key={category.id} category={category} />)}
+    </div>
+  );
+}
