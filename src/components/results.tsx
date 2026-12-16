@@ -61,6 +61,105 @@ function playCeremonyCue(context: AudioContext, cue: "nominee" | "winner" | "cat
   }
 }
 
+function startCeremonyMusic(context: AudioContext): () => void {
+  const master = context.createGain();
+  const lowpass = context.createBiquadFilter();
+  lowpass.type = "lowpass";
+  lowpass.frequency.value = 620;
+  master.gain.value = 0.0001;
+  lowpass.connect(master);
+  master.connect(context.destination);
+  master.gain.setTargetAtTime(0.13, context.currentTime, 2.5);
+
+  const oscillators = [55, 82.41, 110, 164.81, 220].map((frequency, index) => {
+    const oscillator = context.createOscillator();
+    const voice = context.createGain();
+    oscillator.type = index > 2 ? "sine" : "triangle";
+    oscillator.frequency.value = frequency;
+    voice.gain.value = index > 2 ? 0.055 : 0.16;
+    oscillator.connect(voice);
+    voice.connect(lowpass);
+    oscillator.start();
+    return oscillator;
+  });
+
+  let pulse = 0;
+  const pulseTimer = window.setInterval(() => {
+    const beat = [55, 82.41, 110, 164.81][pulse % 4];
+    lowpass.frequency.setTargetAtTime(pulse % 4 === 3 ? 880 : 620, context.currentTime, 0.18);
+    master.gain.setTargetAtTime(pulse % 4 === 0 ? 0.16 : 0.1, context.currentTime, 0.35);
+    oscillators[pulse % 3].frequency.setTargetAtTime(beat, context.currentTime, 0.3);
+    pulse += 1;
+  }, 2100);
+
+  return () => {
+    window.clearInterval(pulseTimer);
+    master.gain.setTargetAtTime(0.0001, context.currentTime, 0.35);
+    window.setTimeout(() => {
+      for (const oscillator of oscillators) {
+        try {
+          oscillator.stop();
+          oscillator.disconnect();
+        } catch {
+          // Oscillators may already have stopped when the component unmounted.
+        }
+      }
+      lowpass.disconnect();
+      master.disconnect();
+    }, 1400);
+  };
+}
+
+function playDrumRoll(context: AudioContext): () => void {
+  const duration = 4.8;
+  const endAt = context.currentTime + duration;
+  const sampleLength = Math.floor(context.sampleRate * 0.045);
+  const noiseBuffer = context.createBuffer(1, sampleLength, context.sampleRate);
+  const samples = noiseBuffer.getChannelData(0);
+  for (let index = 0; index < samples.length; index += 1) {
+    samples[index] = (Math.random() * 2 - 1) * (1 - index / sampleLength);
+  }
+
+  const noiseGain = context.createGain();
+  noiseGain.connect(context.destination);
+  noiseGain.gain.setValueAtTime(0.0001, context.currentTime);
+  noiseGain.gain.linearRampToValueAtTime(0.14, endAt);
+
+  const scheduled: AudioBufferSourceNode[] = [];
+  let elapsed = 0;
+  while (context.currentTime + elapsed < endAt) {
+    const progress = elapsed / duration;
+    const interval = Math.max(0.075, 0.25 - progress * 0.17);
+    const source = context.createBufferSource();
+    const filter = context.createBiquadFilter();
+    const hit = context.createGain();
+    source.buffer = noiseBuffer;
+    filter.type = "highpass";
+    filter.frequency.value = 950;
+    hit.gain.setValueAtTime(0.0001, context.currentTime + elapsed);
+    hit.gain.linearRampToValueAtTime(0.15 + progress * 0.3, context.currentTime + elapsed + 0.006);
+    hit.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + elapsed + 0.06);
+    source.connect(filter);
+    filter.connect(hit);
+    hit.connect(noiseGain);
+    source.start(context.currentTime + elapsed);
+    scheduled.push(source);
+    elapsed += interval;
+  }
+
+  return () => {
+    noiseGain.gain.setTargetAtTime(0.0001, context.currentTime, 0.04);
+    for (const source of scheduled) {
+      try {
+        source.stop(context.currentTime + 0.08);
+      } catch {
+        // A scheduled drum hit may already have finished.
+      }
+    }
+    window.setTimeout(() => noiseGain.disconnect(), 200);
+  };
+}
+
 function WinnerShare({ category, nominee }: { category: ResultCategory; nominee: ResultNominee }) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [message, setMessage] = useState("");
@@ -132,21 +231,107 @@ function Ceremony({ categories }: { categories: ResultCategory[] }) {
   const [winnerRevealed, setWinnerRevealed] = useState(false);
   const [finished, setFinished] = useState(false);
   const [isPlaying, setIsPlaying] = useState(true);
-  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [audioReady, setAudioReady] = useState(false);
   const [soundMessage, setSoundMessage] = useState("");
   const audioContext = useRef<AudioContext | null>(null);
+  const stopMusic = useRef<(() => void) | null>(null);
+  const stopDrumRoll = useRef<(() => void) | null>(null);
   const category = categories[index];
   const last = index === categories.length - 1;
   const nominee = category?.nominees[nomineeIndex];
   const allNomineesRevealed = nomineeIndex >= (category?.nominees.length ?? 0) - 1;
 
-  useEffect(() => () => {
-    void audioContext.current?.close();
+  useEffect(() => {
+    let disposed = false;
+    const context = new window.AudioContext();
+    audioContext.current = context;
+
+    const resumeAudio = () => {
+      if (context.state === "suspended") {
+        void context.resume().then(() => {
+          if (disposed) return;
+          setAudioReady(context.state === "running");
+          setSoundMessage("");
+        }).catch(() => {
+          if (!disposed) setSoundMessage("Your browser is blocking sound.");
+        });
+      }
+    };
+
+    void context.resume().then(() => {
+      if (!disposed) setAudioReady(context.state === "running");
+      if (!disposed && context.state !== "running") {
+        setSoundMessage("Sound is on. Tap or press a key anywhere to let your browser start it.");
+      }
+    }).catch(() => {
+      if (!disposed) setSoundMessage("Sound is on. Tap or press a key anywhere to let your browser start it.");
+    });
+
+    document.addEventListener("pointerdown", resumeAudio, { passive: true });
+    document.addEventListener("keydown", resumeAudio);
+    return () => {
+      disposed = true;
+      document.removeEventListener("pointerdown", resumeAudio);
+      document.removeEventListener("keydown", resumeAudio);
+      stopDrumRoll.current?.();
+      stopMusic.current?.();
+      stopDrumRoll.current = null;
+      stopMusic.current = null;
+      audioContext.current = null;
+      void context.close();
+    };
   }, []);
 
   useEffect(() => {
+    const context = audioContext.current;
+    if (!context) return;
+    stopMusic.current?.();
+    stopMusic.current = soundEnabled ? startCeremonyMusic(context) : null;
+    if (!soundEnabled) {
+      stopDrumRoll.current?.();
+      stopDrumRoll.current = null;
+    }
+  }, [soundEnabled]);
+
+  useEffect(() => {
+    const context = audioContext.current;
+    if (!context) return;
+    if (!soundEnabled || !audioReady || context.state !== "running" || finished) {
+      stopDrumRoll.current?.();
+      stopDrumRoll.current = null;
+      return;
+    }
+    if (winnerRevealed) {
+      stopDrumRoll.current?.();
+      stopDrumRoll.current = null;
+      playCeremonyCue(context, "winner");
+      return;
+    }
+    if (category && category.nominees.length > 0 && nomineeIndex === category.nominees.length - 1) {
+      stopDrumRoll.current?.();
+      stopDrumRoll.current = playDrumRoll(context);
+      return () => {
+        stopDrumRoll.current?.();
+        stopDrumRoll.current = null;
+      };
+    }
+    if (nomineeIndex >= 0) {
+      stopDrumRoll.current?.();
+      stopDrumRoll.current = null;
+      playCeremonyCue(context, "nominee");
+    } else {
+      playCeremonyCue(context, "category");
+    }
+  }, [audioReady, category, finished, index, nomineeIndex, soundEnabled, winnerRevealed]);
+
+  useEffect(() => {
     if (!isPlaying || finished || !category) return;
-    const delay = winnerRevealed ? 7200 : nomineeIndex < 0 ? 2400 : allNomineesRevealed ? 5200 : 4300;
+    const delay = winnerRevealed
+      ? 12500
+      : nomineeIndex < 0
+        ? category.nominees.length === 0 ? 5000 : 3000
+        : allNomineesRevealed ? 6500 : 8000;
     const timer = window.setTimeout(() => {
       if (winnerRevealed) {
         if (last) setFinished(true);
@@ -164,11 +349,6 @@ function Ceremony({ categories }: { categories: ResultCategory[] }) {
     return () => window.clearTimeout(timer);
   }, [allNomineesRevealed, category, finished, index, isPlaying, last, nomineeIndex, winnerRevealed]);
 
-  useEffect(() => {
-    if (!soundEnabled || !audioContext.current || audioContext.current.state !== "running" || finished) return;
-    playCeremonyCue(audioContext.current, winnerRevealed ? "winner" : nomineeIndex < 0 ? "category" : "nominee");
-  }, [finished, index, nomineeIndex, soundEnabled, winnerRevealed]);
-
   async function toggleSound() {
     setSoundMessage("");
     if (soundEnabled) {
@@ -179,7 +359,9 @@ function Ceremony({ categories }: { categories: ResultCategory[] }) {
       const context = audioContext.current ?? new window.AudioContext();
       audioContext.current = context;
       await context.resume();
-      setSoundEnabled(true);
+      setAudioReady(context.state === "running");
+      setSoundEnabled((enabled) => !enabled);
+      setSoundMessage("");
     } catch {
       setSoundMessage("Sound is unavailable in this browser.");
     }
@@ -187,11 +369,6 @@ function Ceremony({ categories }: { categories: ResultCategory[] }) {
 
   if (finished || !category) {
     return <section className="card ceremony-finale"><div className="eyebrow">The final whistle</div><h2>That’s a wrap.</h2><p className="muted">The group chat can now argue about the results in full.</p><button className="button button-primary" onClick={() => { setIndex(0); setNomineeIndex(-1); setWinnerRevealed(false); setFinished(false); setIsPlaying(true); }}>Replay ceremony</button></section>;
-  }
-
-  function skipToWinner() {
-    setNomineeIndex(category.nominees.length - 1);
-    setWinnerRevealed(true);
   }
 
   return (
@@ -205,7 +382,7 @@ function Ceremony({ categories }: { categories: ResultCategory[] }) {
           {isPlaying ? "Pause ceremony" : "Resume ceremony"}
         </button>
         <button className="button button-secondary button-small" onClick={() => void toggleSound()} aria-pressed={soundEnabled}>
-          {soundEnabled ? "♫ Sound on" : "♫ Turn sound on"}
+          {soundEnabled ? "♫ Sound on · Mute" : "♫ Sound off · Unmute"}
         </button>
       </div>
       {soundMessage && <p className="muted small" role="status">{soundMessage}</p>}
@@ -264,9 +441,6 @@ function Ceremony({ categories }: { categories: ResultCategory[] }) {
       )}
 
       <div className="ceremony-controls">
-        {!winnerRevealed && nomineeIndex >= 0 && !allNomineesRevealed && (
-          <button className="button button-secondary button-small" onClick={skipToWinner}>Skip to winner</button>
-        )}
         <span className="muted small ceremony-hint">
           {!isPlaying ? "Ceremony paused." : winnerRevealed
             ? last ? "Final category — ceremony closing shortly." : "Next category coming up."

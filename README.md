@@ -53,7 +53,7 @@ The migration enables row-level security and revokes direct table/function acces
 
 If you change the schema, create a new migration rather than editing a migration already applied to a deployed database. Never commit `.env.local`, service keys, or the real admin password.
 
-The timed results ceremony starts automatically. Nominees and winners are advanced on a schedule, and the admin can pause or resume the presentation. Optional synthesized ceremony chimes are available via **Turn sound on**; a click is required to enable audio in browsers.
+The timed results ceremony starts automatically: nominee cards stay on screen for about eight seconds, the final nominee gets a longer suspense beat with a drum roll, and each winner remains on screen for about twelve seconds. Low-volume synthesized cinematic music and reveal cues are on by default and can be muted. Browsers may require a tap or keypress once before allowing audio playback; the animation timing does not depend on sound. The admin can pause or resume the presentation.
 
 ## Deploy to Vercel
 
