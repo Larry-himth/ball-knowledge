@@ -8,10 +8,18 @@ const schema = z.object({
   groupAccessCode: z.string().trim().min(4).max(80).optional(),
   votingDeadline: z.string().datetime({ offset: true }).nullable().optional(),
   revealAt: z.string().datetime({ offset: true }).nullable().optional(),
+  ceremonyMusicUrl: z.string().trim().url().max(1000).nullable().optional(),
+  ceremonyDrumRollUrl: z.string().trim().url().max(1000).nullable().optional(),
+  ceremonyWinnerSoundUrl: z.string().trim().url().max(1000).nullable().optional(),
   allowVoteChanges: z.boolean().optional(),
   votingOpenOverride: z.boolean().nullable().optional(),
   revealOverride: z.boolean().nullable().optional(),
-}).refine((value) => Object.keys(value).length > 0);
+}).refine((value) => Object.keys(value).length > 0)
+  .refine((value) => [value.ceremonyMusicUrl, value.ceremonyDrumRollUrl, value.ceremonyWinnerSoundUrl]
+    .filter((url): url is string => url !== undefined && url !== null)
+    .every((url) => new URL(url).protocol === "https:"), {
+    message: "Ceremony audio links must use HTTPS.",
+  });
 
 export async function GET(request: NextRequest) {
   const auth = await requireSession(request, "admin");
@@ -23,6 +31,9 @@ export async function GET(request: NextRequest) {
     allowVoteChanges: settings.allow_vote_changes,
     votingOpenOverride: settings.voting_open_override,
     revealOverride: settings.reveal_override,
+    ceremonyMusicUrl: settings.ceremony_music_url,
+    ceremonyDrumRollUrl: settings.ceremony_drum_roll_url,
+    ceremonyWinnerSoundUrl: settings.ceremony_winner_sound_url,
     hasGroupAccessCode: Boolean(settings.group_access_code_hash),
   });
 }
@@ -49,6 +60,9 @@ export async function PATCH(request: NextRequest) {
   if (input.allowVoteChanges !== undefined) update.allow_vote_changes = input.allowVoteChanges;
   if (input.votingOpenOverride !== undefined) update.voting_open_override = input.votingOpenOverride;
   if (input.revealOverride !== undefined) update.reveal_override = input.revealOverride;
+  if (input.ceremonyMusicUrl !== undefined) update.ceremony_music_url = input.ceremonyMusicUrl;
+  if (input.ceremonyDrumRollUrl !== undefined) update.ceremony_drum_roll_url = input.ceremonyDrumRollUrl;
+  if (input.ceremonyWinnerSoundUrl !== undefined) update.ceremony_winner_sound_url = input.ceremonyWinnerSoundUrl;
 
   const { error } = await db.from("settings").update(update).eq("id", 1);
   if (error) return apiError("Settings could not be saved.", 500);

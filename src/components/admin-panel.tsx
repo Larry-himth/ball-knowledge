@@ -7,6 +7,9 @@ type Category = { id: string; title: string; description: string; sort_order: nu
 type SettingsForm = {
   votingDeadline: string;
   revealAt: string;
+  ceremonyMusicUrl: string;
+  ceremonyDrumRollUrl: string;
+  ceremonyWinnerSoundUrl: string;
   allowVoteChanges: boolean;
   votingOpenOverride: "scheduled" | "open" | "closed";
   revealOverride: "scheduled" | "reveal" | "hidden";
@@ -203,7 +206,7 @@ export function AdminPanel() {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [message, setMessage] = useState("");
   const [settings, setSettings] = useState<SettingsForm>({
-    votingDeadline: "", revealAt: "", allowVoteChanges: true,
+    votingDeadline: "", revealAt: "", ceremonyMusicUrl: "", ceremonyDrumRollUrl: "", ceremonyWinnerSoundUrl: "", allowVoteChanges: true,
     votingOpenOverride: "scheduled", revealOverride: "scheduled", groupAccessCode: "", hasGroupAccessCode: false,
   });
   const [categories, setCategories] = useState<Category[]>([]);
@@ -220,6 +223,9 @@ export function AdminPanel() {
         request<{
           votingDeadline: string | null;
           revealAt: string | null;
+          ceremonyMusicUrl: string | null;
+          ceremonyDrumRollUrl: string | null;
+          ceremonyWinnerSoundUrl: string | null;
           allowVoteChanges: boolean;
           votingOpenOverride: boolean | null;
           revealOverride: boolean | null;
@@ -231,6 +237,9 @@ export function AdminPanel() {
       setSettings({
         votingDeadline: toEATInput(settingsData.votingDeadline),
         revealAt: toEATInput(settingsData.revealAt),
+        ceremonyMusicUrl: settingsData.ceremonyMusicUrl ?? "",
+        ceremonyDrumRollUrl: settingsData.ceremonyDrumRollUrl ?? "",
+        ceremonyWinnerSoundUrl: settingsData.ceremonyWinnerSoundUrl ?? "",
         allowVoteChanges: settingsData.allowVoteChanges,
         votingOpenOverride: settingsData.votingOpenOverride === true ? "open" : settingsData.votingOpenOverride === false ? "closed" : "scheduled",
         revealOverride: settingsData.revealOverride === true ? "reveal" : settingsData.revealOverride === false ? "hidden" : "scheduled",
@@ -268,6 +277,9 @@ export function AdminPanel() {
     const payload: Record<string, unknown> = {
       votingDeadline: fromEATInput(settings.votingDeadline),
       revealAt: fromEATInput(settings.revealAt),
+      ceremonyMusicUrl: settings.ceremonyMusicUrl.trim() || null,
+      ceremonyDrumRollUrl: settings.ceremonyDrumRollUrl.trim() || null,
+      ceremonyWinnerSoundUrl: settings.ceremonyWinnerSoundUrl.trim() || null,
       allowVoteChanges: settings.allowVoteChanges,
       votingOpenOverride: settings.votingOpenOverride === "scheduled" ? null : settings.votingOpenOverride === "open",
       revealOverride: settings.revealOverride === "scheduled" ? null : settings.revealOverride === "reveal",
@@ -321,6 +333,24 @@ export function AdminPanel() {
           </div>
           <label className="toolbar" style={{ margin: "14px 0" }}><input type="checkbox" checked={settings.allowVoteChanges} onChange={(event) => setSettings({ ...settings, allowVoteChanges: event.target.checked })} /> Allow voters to change their votes before voting closes</label>
           <div className="field"><label htmlFor="group-code">Group access code {settings.hasGroupAccessCode ? "(set; leave blank to keep current)" : "(required before registration)"}</label><input id="group-code" className="input" autoComplete="new-password" value={settings.groupAccessCode} onChange={(event) => setSettings({ ...settings, groupAccessCode: event.target.value })} /></div>
+          <div className="ceremony-audio-settings">
+            <h3>Ceremony music & sound</h3>
+            <p className="muted small">Add HTTPS links to direct audio files, Spotify, SoundCloud, or YouTube. Embedded players may need the viewer to press play; direct audio links can play during the timed ceremony. Leave blank to use the built-in fanfare.</p>
+            <div className="field">
+              <label htmlFor="ceremony-music">Background music URL</label>
+              <input id="ceremony-music" className="input" type="url" inputMode="url" placeholder="https://open.spotify.com/track/…" value={settings.ceremonyMusicUrl} onChange={(event) => setSettings({ ...settings, ceremonyMusicUrl: event.target.value })} />
+            </div>
+            <div className="grid grid-two">
+              <div className="field">
+                <label htmlFor="ceremony-drum-roll">Drum roll / suspense sound URL</label>
+                <input id="ceremony-drum-roll" className="input" type="url" inputMode="url" placeholder="Direct audio or supported player link" value={settings.ceremonyDrumRollUrl} onChange={(event) => setSettings({ ...settings, ceremonyDrumRollUrl: event.target.value })} />
+              </div>
+              <div className="field">
+                <label htmlFor="ceremony-winner-sound">Winner reveal sound URL</label>
+                <input id="ceremony-winner-sound" className="input" type="url" inputMode="url" placeholder="Direct audio or supported player link" value={settings.ceremonyWinnerSoundUrl} onChange={(event) => setSettings({ ...settings, ceremonyWinnerSoundUrl: event.target.value })} />
+              </div>
+            </div>
+          </div>
           <button className="button button-primary">Save event settings</button>
         </form>
       </section>

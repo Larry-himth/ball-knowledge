@@ -127,6 +127,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 }
 .ceremony-topline { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .ceremony-options { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.ceremony-audio-panel { margin: 0 0 18px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--surface) 88%, transparent); }
+.ceremony-audio-panel > summary { color: var(--gold); font-size: 13px; font-weight: 800; cursor: pointer; }
+.ceremony-audio-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; margin-top: 12px; }
+.ceremony-media-player { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 10px; border-radius: 12px; background: var(--surface-muted); }
+.ceremony-media-player > strong { font-size: 13px; }
+.ceremony-media-player audio { display: block; width: 100%; max-width: 100%; }
+.ceremony-media-player iframe { display: block; max-width: 100%; }
+.ceremony-audio-settings { margin: 22px 0; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-muted); }
+.ceremony-audio-settings h3 { margin: 0 0 8px; }
 .ceremony-counter, .nominee-reveal-kicker, .winner-reveal-kicker { color: var(--muted); font-size: 11px; font-weight: 900; letter-spacing: .14em; }
 .ceremony-counter { white-space: nowrap; }
 .ceremony-progress { display: flex; gap: 5px; margin: 18px 0 26px; }

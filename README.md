@@ -22,7 +22,7 @@ A private, mobile-first awards ballot for a friends' group chat. Voters register
    ```
 
 3. Create a Supabase project. In **Project Settings → API**, copy the project URL and the `service_role` key. Keep the key private.
-4. In the Supabase SQL Editor, run `supabase/migrations/202612160001_initial_schema.sql` and `supabase/migrations/202612160002_nominee_photo_storage.sql`. Optionally run `supabase/seed.sql` for example categories and nominees.
+4. In the Supabase SQL Editor, run `supabase/migrations/202612160001_initial_schema.sql`, `supabase/migrations/202612160002_nominee_photo_storage.sql`, and `supabase/migrations/202612160003_ceremony_audio_settings.sql`. Optionally run `supabase/seed.sql` for example categories and nominees.
 5. Copy `.env.example` to `.env.local` and set:
    - `SUPABASE_URL`: your Supabase project URL.
    - `SUPABASE_SERVER_KEY`: the server-only service-role key or a Supabase secret key. Do not use a publishable key.
@@ -53,7 +53,7 @@ The migration enables row-level security and revokes direct table/function acces
 
 If you change the schema, create a new migration rather than editing a migration already applied to a deployed database. Never commit `.env.local`, service keys, or the real admin password.
 
-The timed results ceremony starts automatically: nominee cards stay on screen for about eight seconds, the final nominee gets a longer suspense beat with a drum roll, and each winner remains on screen for about twelve seconds. Low-volume synthesized cinematic music and reveal cues are on by default and can be muted. Browsers may require a tap or keypress once before allowing audio playback; the animation timing does not depend on sound. The admin can pause or resume the presentation.
+The timed results ceremony starts automatically: nominee cards stay on screen for about eight seconds, the final nominee gets a longer suspense beat with a drum roll, and each winner remains on screen for about twelve seconds. Admins can add optional HTTPS links for background music, drum rolls, and winner sounds in Event Settings. Spotify, SoundCloud, and YouTube links appear as embedded players; direct audio-file links (`.mp3`, `.m4a`, `.ogg`, `.wav`, `.aac`, `.opus`, `.webm`, or `.mp4`) can play as ceremony cues. Other HTTPS links are shown as external links. If a custom background track is saved, it replaces the built-in synthesized background; otherwise the built-in music and reveal cues play. Browsers may require a tap or keypress before allowing audio playback, and embedded players may need the viewer to press play; the ceremony timing never waits for audio. Audio can be muted, and admins can pause or resume the presentation.
 
 ## Deploy to Vercel
 

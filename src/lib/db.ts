@@ -37,6 +37,9 @@ export type Settings = {
   allow_vote_changes: boolean;
   voting_open_override: boolean | null;
   reveal_override: boolean | null;
+  ceremony_music_url: string | null;
+  ceremony_drum_roll_url: string | null;
+  ceremony_winner_sound_url: string | null;
 };
 
 export async function getSettings(): Promise<Settings> {

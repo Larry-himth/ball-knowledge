@@ -23,8 +23,14 @@ type ResultCategory = {
   nominees: ResultNominee[];
   winners: ResultNominee[];
 };
+type CeremonyAudioSettings = {
+  musicUrl: string | null;
+  drumRollUrl: string | null;
+  winnerSoundUrl: string | null;
+};
 type ResultsData = {
   categories: ResultCategory[];
+  ceremonyAudio: CeremonyAudioSettings;
   stats: {
     registeredVoters: number;
     participatingVoters: number;
@@ -32,6 +38,154 @@ type ResultsData = {
     closestRace: { title: string; margin: number; totalVotes: number } | null;
   };
 };
+
+type MediaSource = { type: "audio" | "spotify" | "soundcloud" | "youtube" | "link"; src: string };
+
+function getMediaSource(value: string): MediaSource {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:") return { type: "link", src: value };
+    const hostname = url.hostname.toLowerCase();
+    if (hostname === "open.spotify.com") {
+      const parts = url.pathname.split("/").filter(Boolean).filter((part) => !part.startsWith("intl-"));
+      if (parts[0] === "embed") parts.shift();
+      const [kind, id] = parts;
+      if (["track", "album", "playlist", "episode", "show"].includes(kind) && id && /^[A-Za-z0-9]+$/.test(id)) {
+        return { type: "spotify", src: `https://open.spotify.com/embed/${kind}/${id}?utm_source=generator&theme=0` };
+      }
+    }
+    if (hostname === "soundcloud.com" || hostname === "www.soundcloud.com" || hostname === "on.soundcloud.com") {
+      return {
+        type: "soundcloud",
+        src: `https://w.soundcloud.com/player/?url=${encodeURIComponent(url.toString())}&auto_play=false&visual=false`,
+      };
+    }
+    if (["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"].includes(hostname)) {
+      const path = url.pathname.split("/").filter(Boolean);
+      const videoId = hostname === "youtu.be"
+        ? path[0]
+        : url.searchParams.get("v") ?? (["embed", "shorts", "live"].includes(path[0]) ? path[1] : undefined);
+      if (videoId && /^[A-Za-z0-9_-]{6,20}$/.test(videoId)) {
+        return { type: "youtube", src: `https://www.youtube-nocookie.com/embed/${videoId}?playsinline=1&rel=0` };
+      }
+    }
+    if (/\.(mp3|m4a|aac|wav|ogg|oga|opus|webm|mp4)(?:$|[?#])/i.test(url.href)) {
+      return { type: "audio", src: url.toString() };
+    }
+    return { type: "link", src: url.toString() };
+  } catch {
+    return { type: "link", src: value };
+  }
+}
+
+function MediaPlayer({
+  title,
+  url,
+  loop = false,
+  audioRef,
+}: {
+  title: string;
+  url: string;
+  loop?: boolean;
+  audioRef?: React.RefObject<HTMLAudioElement | null>;
+}) {
+  const media = getMediaSource(url);
+  if (media.type === "audio") {
+    return (
+      <div className="ceremony-media-player">
+        <strong>{title}</strong>
+        <audio ref={audioRef} src={media.src} controls loop={loop} autoPlay={loop} preload={loop ? "none" : "metadata"} />
+      </div>
+    );
+  }
+  if (media.type !== "link") {
+    const titleText = media.type === "spotify" ? "Spotify player" : media.type === "soundcloud" ? "SoundCloud player" : "YouTube player";
+    const height = media.type === "spotify" ? 152 : media.type === "soundcloud" ? 166 : 166;
+    return (
+      <div className="ceremony-media-player">
+        <strong>{title}</strong>
+        <iframe
+          title={`${titleText}: ${title}`}
+          src={media.src}
+          width="100%"
+          height={height}
+          loading="lazy"
+          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+          allowFullScreen
+          style={{ border: 0, borderRadius: 12 }}
+        />
+        <span className="muted small">Press play in the player to listen.</span>
+      </div>
+    );
+  }
+  return (
+    <div className="ceremony-media-player">
+      <strong>{title}</strong>
+      <a href={media.src} target="_blank" rel="noopener noreferrer" className="button button-secondary button-small">
+        Open audio link
+      </a>
+      <span className="muted small">Use a direct .mp3, .m4a, .ogg, or .wav link for playback in the ceremony.</span>
+    </div>
+  );
+}
+
+function CeremonyAudio({
+  settings,
+  cue,
+  enabled,
+  onMessage,
+}: {
+  settings: CeremonyAudioSettings;
+  cue: string;
+  enabled: boolean;
+  onMessage: (message: string) => void;
+}) {
+  const musicRef = useRef<HTMLAudioElement>(null);
+  const drumRef = useRef<HTMLAudioElement>(null);
+  const winnerRef = useRef<HTMLAudioElement>(null);
+  const hasCustomMusic = Boolean(settings.musicUrl);
+  const drumSource = settings.drumRollUrl ? getMediaSource(settings.drumRollUrl) : null;
+  const winnerSource = settings.winnerSoundUrl ? getMediaSource(settings.winnerSoundUrl) : null;
+
+  useEffect(() => {
+    if (!enabled) {
+      if (musicRef.current) musicRef.current.pause();
+      if (drumRef.current) drumRef.current.pause();
+      if (winnerRef.current) winnerRef.current.pause();
+      return;
+    }
+    if (musicRef.current) {
+      void musicRef.current.play().catch(() => {
+        onMessage("Your browser blocked background music. Press Play in the music controls.");
+      });
+    }
+    const audio = cue === "winner"
+      ? winnerSource?.type === "audio" ? winnerRef.current : null
+      : cue === "drum"
+        ? drumSource?.type === "audio" ? drumRef.current : null
+        : null;
+    if (!audio) return;
+    audio.currentTime = 0;
+    void audio.play().catch(() => {
+      onMessage("Your browser blocked the sound. Use the audio controls below to play it.");
+    });
+  }, [cue, drumSource?.type, enabled, onMessage, winnerSource?.type]);
+
+  if (!settings.musicUrl && !settings.drumRollUrl && !settings.winnerSoundUrl) return null;
+
+  return (
+    <details className="ceremony-audio-panel" open>
+      <summary>Admin’s ceremony soundtrack</summary>
+      <div className="ceremony-audio-grid">
+        {enabled ? <>
+          {settings.musicUrl && <MediaPlayer title="Background music" url={settings.musicUrl} loop audioRef={getMediaSource(settings.musicUrl).type === "audio" ? musicRef : undefined} />}
+          {settings.drumRollUrl && <MediaPlayer title="Drum roll / suspense" url={settings.drumRollUrl} audioRef={drumSource?.type === "audio" ? drumRef : undefined} />}
+          {settings.winnerSoundUrl && <MediaPlayer title="Winner reveal sound" url={settings.winnerSoundUrl} audioRef={winnerSource?.type === "audio" ? winnerRef : undefined} />}
+        </> : <p className="muted small">Sound is muted. Unmute above to play the configured ceremony audio.</p>}
+      </div>
+    </details>
+  );
+}
 
 function Photo({ src, name }: { src: string | null; name: string }) {
   return src ? <img className="nominee-photo" src={src} alt="" loading="lazy" decoding="async" /> : <span className="nominee-photo nominee-placeholder" aria-hidden="true">{name.slice(0, 1)}</span>;
@@ -225,7 +379,7 @@ function ResultCard({ category, index }: { category: ResultCategory; index: numb
   );
 }
 
-function Ceremony({ categories }: { categories: ResultCategory[] }) {
+function Ceremony({ categories, audioSettings }: { categories: ResultCategory[]; audioSettings: CeremonyAudioSettings }) {
   const [index, setIndex] = useState(0);
   const [nomineeIndex, setNomineeIndex] = useState(-1);
   const [winnerRevealed, setWinnerRevealed] = useState(false);
@@ -287,12 +441,12 @@ function Ceremony({ categories }: { categories: ResultCategory[] }) {
     const context = audioContext.current;
     if (!context) return;
     stopMusic.current?.();
-    stopMusic.current = soundEnabled ? startCeremonyMusic(context) : null;
+    stopMusic.current = soundEnabled && audioReady && !audioSettings.musicUrl ? startCeremonyMusic(context) : null;
     if (!soundEnabled) {
       stopDrumRoll.current?.();
       stopDrumRoll.current = null;
     }
-  }, [soundEnabled]);
+  }, [audioReady, audioSettings.musicUrl, soundEnabled]);
 
   useEffect(() => {
     const context = audioContext.current;
@@ -305,12 +459,16 @@ function Ceremony({ categories }: { categories: ResultCategory[] }) {
     if (winnerRevealed) {
       stopDrumRoll.current?.();
       stopDrumRoll.current = null;
-      playCeremonyCue(context, "winner");
+      if (getMediaSource(audioSettings.winnerSoundUrl ?? "").type !== "audio") {
+        playCeremonyCue(context, "winner");
+      }
       return;
     }
     if (category && category.nominees.length > 0 && nomineeIndex === category.nominees.length - 1) {
       stopDrumRoll.current?.();
-      stopDrumRoll.current = playDrumRoll(context);
+      stopDrumRoll.current = getMediaSource(audioSettings.drumRollUrl ?? "").type === "audio"
+        ? null
+        : playDrumRoll(context);
       return () => {
         stopDrumRoll.current?.();
         stopDrumRoll.current = null;
@@ -323,7 +481,7 @@ function Ceremony({ categories }: { categories: ResultCategory[] }) {
     } else {
       playCeremonyCue(context, "category");
     }
-  }, [audioReady, category, finished, index, nomineeIndex, soundEnabled, winnerRevealed]);
+  }, [audioReady, audioSettings.drumRollUrl, audioSettings.winnerSoundUrl, category, finished, index, nomineeIndex, soundEnabled, winnerRevealed]);
 
   useEffect(() => {
     if (!isPlaying || finished || !category) return;
@@ -386,6 +544,12 @@ function Ceremony({ categories }: { categories: ResultCategory[] }) {
         </button>
       </div>
       {soundMessage && <p className="muted small" role="status">{soundMessage}</p>}
+      <CeremonyAudio
+        settings={audioSettings}
+        cue={winnerRevealed ? `winner:${index}` : allNomineesRevealed && nomineeIndex >= 0 ? `drum:${index}` : ""}
+        enabled={soundEnabled}
+        onMessage={setSoundMessage}
+      />
       <div className="ceremony-progress" aria-label={`Category ${index + 1} of ${categories.length}`}>
         {categories.map((item, itemIndex) => <span key={item.id} className={itemIndex < index ? "is-complete" : itemIndex === index ? "is-current" : ""} />)}
       </div>
@@ -509,7 +673,7 @@ export function Results() {
         <button className={`button button-small ${mode === "ceremony" ? "button-primary" : "button-secondary"}`} onClick={() => setMode("ceremony")}>Reveal ceremony</button>
         <button className={`button button-small ${mode === "recap" ? "button-primary" : "button-secondary"}`} onClick={() => setMode("recap")}>Full recap</button>
       </div>
-      {mode === "ceremony" ? <Ceremony categories={data.categories} /> : <Recap data={data} />}
+      {mode === "ceremony" ? <Ceremony categories={data.categories} audioSettings={data.ceremonyAudio} /> : <Recap data={data} />}
       {mode === "recap" && data.categories.map((category, index) => <ResultCard key={category.id} category={category} index={index} />)}
     </div>
   );
