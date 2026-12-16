@@ -70,6 +70,7 @@ function AdminLogin({ onLogin }: { onLogin: () => void }) {
     const form = new FormData(event.currentTarget);
     try {
       await request("/api/admin/login", "POST", { password: form.get("password") });
+      window.dispatchEvent(new CustomEvent("rant-session-change", { detail: { user: { role: "admin" } } }));
       onLogin();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not sign in.");
@@ -261,7 +262,14 @@ export function AdminPanel() {
           <div className="toolbar">{turnout.unfinished.length ? turnout.unfinished.map((name) => <span className="notice" key={name}>{name}</span>) : <span className="muted">Everyone has finished voting.</span>}</div>
         </>}
       </section>
-      <button className="button button-secondary" onClick={() => void action(() => request("/api/auth/logout", "POST"), "Signed out.")}>Sign out</button>
+      <button className="button button-secondary" onClick={() => void (async () => {
+        await action(async () => {
+          await request("/api/admin/logout", "POST");
+          const response = await fetch("/api/session");
+          const session = await response.json();
+          window.dispatchEvent(new CustomEvent("rant-session-change", { detail: { user: session.user } }));
+        }, "Signed out.");
+      })()}>Sign out</button>
     </div>
   );
 }

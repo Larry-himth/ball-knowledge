@@ -4,7 +4,9 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { jwtVerify, SignJWT } from "jose";
 import type { NextRequest, NextResponse } from "next/server";
 
-export const SESSION_COOKIE = "rant_awards_session";
+export const VOTER_SESSION_COOKIE = "rant_awards_voter_session";
+export const ADMIN_SESSION_COOKIE = "rant_awards_admin_session";
+const LEGACY_SESSION_COOKIE = "rant_awards_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 
 export type Session = { role: "admin" } | { role: "voter"; userId: string; displayName: string };
@@ -16,20 +18,28 @@ function secretBytes(): Uint8Array {
 }
 
 export async function createSessionToken(session: Session): Promise<string> {
-  return new SignJWT(session)
+  const claims = session.role === "voter"
+    ? { role: session.role, displayName: session.displayName }
+    : { role: session.role };
+  const token = new SignJWT(claims)
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime(`${SESSION_TTL_SECONDS}s`)
-    .sign(secretBytes());
+    .setExpirationTime(`${SESSION_TTL_SECONDS}s`);
+  if (session.role === "voter") token.setSubject(session.userId);
+  return token.sign(secretBytes());
 }
 
-export async function getSession(request: NextRequest): Promise<Session | null> {
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
+export async function getSession(request: NextRequest, role?: Session["role"]): Promise<Session | null> {
+  const token = role === "admin"
+    ? request.cookies.get(ADMIN_SESSION_COOKIE)?.value
+    : role === "voter"
+      ? request.cookies.get(VOTER_SESSION_COOKIE)?.value
+      : request.cookies.get(VOTER_SESSION_COOKIE)?.value ?? request.cookies.get(ADMIN_SESSION_COOKIE)?.value;
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secretBytes());
-    if (payload.role === "admin") return { role: "admin" };
-    if (payload.role === "voter" && typeof payload.sub === "string" && typeof payload.displayName === "string") {
+    if (payload.role === "admin" && role !== "voter") return { role: "admin" };
+    if (payload.role === "voter" && role !== "admin" && typeof payload.sub === "string" && typeof payload.displayName === "string") {
       return { role: "voter", userId: payload.sub, displayName: payload.displayName };
     }
     return null;
@@ -38,18 +48,27 @@ export async function getSession(request: NextRequest): Promise<Session | null> 
   }
 }
 
-export function setSessionCookie(response: NextResponse, token: string): void {
-  response.cookies.set(SESSION_COOKIE, token, {
+export function setSessionCookie(response: NextResponse, token: string, role: Session["role"]): void {
+  const name = role === "admin" ? ADMIN_SESSION_COOKIE : VOTER_SESSION_COOKIE;
+  response.cookies.set(name, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "strict",
     path: "/",
     maxAge: SESSION_TTL_SECONDS,
   });
+  response.cookies.set(LEGACY_SESSION_COOKIE, "", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    path: "/",
+    maxAge: 0,
+  });
 }
 
-export function clearSessionCookie(response: NextResponse): void {
-  response.cookies.set(SESSION_COOKIE, "", {
+export function clearSessionCookie(response: NextResponse, role: Session["role"]): void {
+  const name = role === "admin" ? ADMIN_SESSION_COOKIE : VOTER_SESSION_COOKIE;
+  response.cookies.set(name, "", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "strict",

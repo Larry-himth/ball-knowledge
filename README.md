@@ -35,7 +35,7 @@ A private, mobile-first awards ballot for a friends' group chat. Voters register
    npm run dev
    ```
 
-   Visit `http://localhost:3000/admin`, sign in with `ADMIN_PASSWORD`, set a group access code, create categories and nominees, and set the deadline and reveal time. Share the group code with voters. Voters register at `/login`.
+   Visit `http://localhost:3000/control-room`, sign in with `ADMIN_PASSWORD`, set a group access code, create categories and nominees, and set the deadline and reveal time. Share the group code with voters. Voters register at `/login`.
 
 The Supabase free tier may pause an inactive project; the first request after inactivity can take longer. Use optimized, publicly accessible photo URLs to keep mobile data usage low. Photos are loaded lazily; this app does not proxy or re-encode third-party images.
 
@@ -43,7 +43,8 @@ The Supabase free tier may pause an inactive project; the first request after in
 
 - If the homepage says server credentials are missing, check that `.env.local` contains `SUPABASE_URL` and `SUPABASE_SERVER_KEY`. The key must be a server-side service-role or secret key; publishable keys cannot perform the server-only database operations this app requires.
 - Stop and restart `npm run dev` after changing `.env.local`.
-- `/admin` always displays the page shell, but the management dashboard is shown only when the signed admin session is valid. Without a session, use the admin password form. Sign out clears the session cookie even if Supabase is temporarily unavailable.
+- `/control-room` is the separate admin URL; `/admin` redirects there. The dashboard is shown only when the signed admin session is valid. Without a session, use the admin password form. Sign out clears the admin cookie even if Supabase is temporarily unavailable.
+- Voter registration and sign-in both establish the voter session immediately. Admin and voter sessions use separate cookies and can remain signed in independently in the same browser.
 - If an API request fails, the dashboard displays a readable error instead of trying to parse an HTML server error as JSON. Check the terminal and confirm the SQL migration has been run in the configured Supabase project.
 
 ## Supabase setup details
@@ -58,13 +59,13 @@ If you change the schema, create a new migration rather than editing a migration
 2. In Vercel **Project → Settings → Environment Variables**, set the same values as `.env.local` for Production (and Preview if needed). Set `NEXT_PUBLIC_SITE_URL` to the canonical HTTPS deployment URL.
 3. Ensure `SESSION_SECRET` is a fresh, random value and `ADMIN_PASSWORD` is unique. Keep `SUPABASE_SERVER_KEY` server-only; do not prefix it with `NEXT_PUBLIC_`.
 4. Deploy. Vercel detects the Next.js app and runs its production build.
-5. Open `/admin`, set the access code and event schedule, then add the categories and nominees. Share the registration URL and access code in the group chat.
+5. Open `/control-room`, set the access code and event schedule, then add the categories and nominees. Share the registration URL and access code in the group chat.
 
 Vercel free tier and Supabase free tier are suitable for a small private event. Supabase service-role access bypasses RLS, so protect the Vercel environment variables and only grant admin access to trusted operators.
 
 ## Running an event
 
-1. Sign in at `/admin` using the configured admin password.
+1. Sign in at `/control-room` using the configured admin password.
 2. Set the group access code, voting deadline, and results reveal time. Both datetime inputs are interpreted and labeled as **Africa/Kampala (EAT, UTC+3)**. The reveal can be scheduled after the deadline.
 3. Add and order categories. Add nominees with optional public photo URLs and short citations. Add nominees before inviting voters.
 4. Leave voting on **Follow deadline** to use the scheduled close, or manually open/close it with the voting override. The database enforces the final open/closed state.

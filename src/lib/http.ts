@@ -32,7 +32,7 @@ export async function requireSession(
   request: NextRequest,
   role: Session["role"],
 ): Promise<{ session: Session } | { response: NextResponse }> {
-  const session = await getSession(request);
+  const session = await getSession(request, role);
   if (!session || session.role !== role) {
     return { response: apiError("Please sign in to continue.", 401) };
   }

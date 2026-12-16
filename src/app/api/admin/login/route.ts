@@ -14,6 +14,6 @@ export async function POST(request: NextRequest) {
   if (!expected || !constantTimeEqual(input.password, expected)) return apiError("Admin password is incorrect.", 401);
 
   const response = NextResponse.json({ ok: true });
-  setSessionCookie(response, await createSessionToken({ role: "admin" }));
+  setSessionCookie(response, await createSessionToken({ role: "admin" }), "admin");
   return response;
 }

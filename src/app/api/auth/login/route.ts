@@ -24,6 +24,6 @@ export async function POST(request: NextRequest) {
 
   const token = await createSessionToken({ role: "voter", userId: data.id, displayName: data.display_name });
   const response = NextResponse.json({ user: { displayName: data.display_name } });
-  setSessionCookie(response, token);
+  setSessionCookie(response, token, "voter");
   return response;
 }

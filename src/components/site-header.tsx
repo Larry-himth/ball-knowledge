@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Theme = "system" | "light" | "dark";
 type Viewer = { role: "admin" | "voter"; displayName?: string } | null;
@@ -10,10 +10,28 @@ export function SiteHeader() {
   const [viewer, setViewer] = useState<Viewer>(null);
   const [theme, setTheme] = useState<Theme>("system");
   const [authMessage, setAuthMessage] = useState("");
+  const [sessionLoaded, setSessionLoaded] = useState(false);
+  const sessionChanged = useRef(false);
 
   useEffect(() => {
     setTheme((localStorage.getItem("rant-awards-theme") as Theme) || "system");
-    fetch("/api/session").then((response) => response.json()).then((data) => setViewer(data.user)).catch(() => setViewer(null));
+    const updateSession = (event: Event) => {
+      const detail = (event as CustomEvent<{ user: Viewer }>).detail;
+      sessionChanged.current = true;
+      setViewer(detail.user);
+      setSessionLoaded(true);
+    };
+    window.addEventListener("rant-session-change", updateSession);
+    fetch("/api/session")
+      .then((response) => response.json())
+      .then((data) => {
+        if (!sessionChanged.current) setViewer(data.user);
+      })
+      .catch(() => {
+        if (!sessionChanged.current) setViewer(null);
+      })
+      .finally(() => setSessionLoaded(true));
+    return () => window.removeEventListener("rant-session-change", updateSession);
   }, []);
 
   useEffect(() => {
@@ -35,9 +53,13 @@ export function SiteHeader() {
   async function signOut() {
     setAuthMessage("");
     try {
-      const response = await fetch("/api/auth/logout", { method: "POST" });
+      const endpoint = viewer?.role === "admin" ? "/api/admin/logout" : "/api/auth/logout";
+      const response = await fetch(endpoint, { method: "POST" });
       if (!response.ok) throw new Error("Sign out could not be completed.");
-      setViewer(null);
+      const remainingSession = await fetch("/api/session").then((sessionResponse) => sessionResponse.json());
+      setViewer(remainingSession.user);
+      window.dispatchEvent(new CustomEvent("rant-session-change", { detail: { user: remainingSession.user } }));
+      if (!remainingSession.user) window.location.assign("/login");
     } catch (error) {
       setAuthMessage(error instanceof Error ? error.message : "Sign out could not be completed.");
     }
@@ -53,7 +75,11 @@ export function SiteHeader() {
         <nav className="nav-links" aria-label="Main navigation">
           <Link href="/categories">Ballot</Link>
           <Link href="/results">Results</Link>
-          {viewer?.role === "admin" ? <Link href="/admin">Admin</Link> : viewer ? <><span>{viewer.displayName}</span><button className="button button-secondary button-small" onClick={() => void signOut()}>Out</button></> : <Link href="/login">Sign in</Link>}
+          {sessionLoaded && (viewer?.role === "admin"
+            ? <><Link href="/control-room">Admin</Link><button className="button button-secondary button-small" onClick={() => void signOut()}>Sign out</button></>
+            : viewer
+              ? <><span>{viewer.displayName}</span><button className="button button-secondary button-small" onClick={() => void signOut()}>Sign out</button></>
+              : <Link href="/login">Join / sign in</Link>)}
           <label className="sr-only" htmlFor="theme-choice">Color theme</label>
           <select id="theme-choice" className="theme-select" value={theme} onChange={(event) => changeTheme(event.target.value as Theme)}>
             <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>

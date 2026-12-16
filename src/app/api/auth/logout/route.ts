@@ -6,6 +6,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Request origin could not be verified." }, { status: 403 });
   }
   const response = NextResponse.json({ ok: true });
-  clearSessionCookie(response);
+  clearSessionCookie(response, "voter");
   return response;
 }

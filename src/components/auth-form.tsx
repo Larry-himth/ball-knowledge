@@ -27,7 +27,13 @@ export function AuthForm() {
       });
       const result = await response.json();
       if (!response.ok) setMessage(result.error ?? "Could not sign in.");
-      else router.push("/categories");
+      else {
+        window.dispatchEvent(new CustomEvent("rant-session-change", {
+          detail: { user: { role: "voter", displayName: result.user.displayName } },
+        }));
+        router.replace("/categories");
+        router.refresh();
+      }
     } catch {
       setMessage("The server could not be reached. Please try again.");
     } finally {

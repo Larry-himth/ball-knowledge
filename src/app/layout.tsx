@@ -1,4 +1,8 @@
 import type { Metadata } from "next";
+import "@fontsource/ibm-plex-serif/400.css";
+import "@fontsource/ibm-plex-serif/500.css";
+import "@fontsource/ibm-plex-serif/600.css";
+import "@fontsource/ibm-plex-serif/700.css";
 import "./globals.css";
 import { SiteHeader } from "@/components/site-header";
 
@@ -25,9 +29,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         <SiteHeader />
         <main className="page-shell main-content">{children}</main>
-        <footer className="footer">
-          <div className="page-shell">Made for the group chat. Times shown in East Africa Time (EAT, UTC+3).</div>
-        </footer>
       </body>
     </html>
   );
