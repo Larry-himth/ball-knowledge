@@ -8,11 +8,11 @@ let client: SupabaseClient | undefined;
 
 function getClient(): SupabaseClient {
   if (client) return client;
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serverKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY;
+  const url = process.env.SUPABASE_URL;
+  const serverKey = process.env.SUPABASE_SERVER_KEY;
   if (!url || !serverKey) {
     throw new DatabaseConfigurationError(
-      "Missing Supabase server credentials. Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .env.local. A publishable key cannot replace the server key.",
+      "Missing Supabase server credentials. Set SUPABASE_URL and SUPABASE_SERVER_KEY in .env.local. Use a server-side service-role or secret key, never a publishable key.",
     );
   }
   client = createClient(url, serverKey, {

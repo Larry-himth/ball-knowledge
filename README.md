@@ -24,9 +24,8 @@ A private, mobile-first awards ballot for a friends' group chat. Voters register
 3. Create a Supabase project. In **Project Settings → API**, copy the project URL and the `service_role` key. Keep the key private.
 4. In the Supabase SQL Editor, run `supabase/migrations/202612160001_initial_schema.sql`. Optionally run `supabase/seed.sql` for example categories and nominees.
 5. Copy `.env.example` to `.env.local` and set:
-   - `NEXT_PUBLIC_SUPABASE_URL`: your Supabase project URL.
-   - `SUPABASE_SERVICE_ROLE_KEY`: the server-only service role key.
-   - Alternatively, use `SUPABASE_SECRET_KEY` with a Supabase secret key. Do not use the publishable key for server database access.
+   - `SUPABASE_URL`: your Supabase project URL.
+   - `SUPABASE_SERVER_KEY`: the server-only service-role key or a Supabase secret key. Do not use a publishable key.
    - `SESSION_SECRET`: a random secret of at least 32 characters (for example, generate one with `openssl rand -base64 48`).
    - `ADMIN_PASSWORD`: a long, unique admin password.
    - `NEXT_PUBLIC_SITE_URL`: `http://localhost:3000` for local development.
@@ -42,7 +41,7 @@ The Supabase free tier may pause an inactive project; the first request after in
 
 ### Local troubleshooting
 
-- If the homepage says server credentials are missing, check that `.env.local` contains `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (or `SUPABASE_SECRET_KEY`). `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` is not a substitute; publishable keys cannot perform the server-only database operations this app requires.
+- If the homepage says server credentials are missing, check that `.env.local` contains `SUPABASE_URL` and `SUPABASE_SERVER_KEY`. The key must be a server-side service-role or secret key; publishable keys cannot perform the server-only database operations this app requires.
 - Stop and restart `npm run dev` after changing `.env.local`.
 - `/admin` always displays the page shell, but the management dashboard is shown only when the signed admin session is valid. Without a session, use the admin password form. Sign out clears the session cookie even if Supabase is temporarily unavailable.
 - If an API request fails, the dashboard displays a readable error instead of trying to parse an HTML server error as JSON. Check the terminal and confirm the SQL migration has been run in the configured Supabase project.
@@ -57,7 +56,7 @@ If you change the schema, create a new migration rather than editing a migration
 
 1. Push the project to a private GitHub repository and import it in Vercel.
 2. In Vercel **Project → Settings → Environment Variables**, set the same values as `.env.local` for Production (and Preview if needed). Set `NEXT_PUBLIC_SITE_URL` to the canonical HTTPS deployment URL.
-3. Ensure `SESSION_SECRET` is a fresh, random value and `ADMIN_PASSWORD` is unique. The Supabase service-role key must be stored only as `SUPABASE_SERVICE_ROLE_KEY`.
+3. Ensure `SESSION_SECRET` is a fresh, random value and `ADMIN_PASSWORD` is unique. Keep `SUPABASE_SERVER_KEY` server-only; do not prefix it with `NEXT_PUBLIC_`.
 4. Deploy. Vercel detects the Next.js app and runs its production build.
 5. Open `/admin`, set the access code and event schedule, then add the categories and nominees. Share the registration URL and access code in the group chat.
 
