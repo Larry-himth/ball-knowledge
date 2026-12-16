@@ -65,7 +65,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .hero h1 { max-width: 720px; margin: 16px 0; font-size: clamp(38px, 9vw, 76px); line-height: .98; letter-spacing: -.065em; }
 .hero p { color: #d3d4ca; line-height: 1.65; max-width: 570px; }
 .hero-actions, .row-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
-.button { min-height: 46px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: 12px; padding: 0 18px; font-weight: 800; cursor: pointer; transition: transform .16s ease, background .16s ease; }
+.button { min-height: 46px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: 12px; padding: 0 18px; font-weight: 800; cursor: pointer; transition: transform .2s ease, background .2s ease, box-shadow .2s ease, border-color .2s ease; }
 .button:hover { transform: translateY(-1px); }
 .button-primary { background: var(--gold-bright); color: #241d0d; }
 .button-secondary { border-color: var(--line); background: var(--surface); color: var(--text); }
@@ -77,12 +77,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .section-heading h2 { margin: 0; font-size: clamp(22px, 5vw, 30px); letter-spacing: -.04em; }
 .muted { color: var(--muted); }
 .small { font-size: 13px; line-height: 1.55; }
-.card { border: 1px solid var(--line); background: var(--surface); border-radius: 18px; padding: 20px; box-shadow: var(--shadow); }
+.card { border: 1px solid var(--line); background: var(--surface); border-radius: 18px; padding: 20px; box-shadow: var(--shadow); transition: transform .24s ease, box-shadow .24s ease, border-color .24s ease; }
 .card h2, .card h3 { margin-top: 0; }
 .category-card { padding: 22px; }
 .category-card h3 { font-size: 22px; margin: 0 0 7px; letter-spacing: -.035em; }
 .nominee-grid { display: grid; gap: 10px; margin-top: 18px; }
-.nominee-option { display: flex; width: 100%; text-align: left; align-items: center; gap: 13px; padding: 12px; min-height: 72px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--text); cursor: pointer; }
+.nominee-option { display: flex; width: 100%; text-align: left; align-items: center; gap: 13px; padding: 12px; min-height: 72px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--text); cursor: pointer; transition: transform .2s ease, border-color .2s ease, background .2s ease, box-shadow .2s ease; }
 .nominee-option[aria-pressed="true"] { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold-wash); }
 .nominee-photo { width: 48px; height: 48px; flex: 0 0 48px; object-fit: cover; border-radius: 12px; background: var(--surface-muted); }
 .nominee-placeholder { display: grid; place-items: center; color: var(--gold); font-weight: 900; font-size: 20px; }
@@ -110,6 +110,150 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .winner-share h2 { color: #f1ca68; }
 .winner-share p { color: #f4eddd; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+.ceremony-stage {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(20px, 5vw, 42px);
+  background:
+    radial-gradient(ellipse at 50% 42%, var(--gold-wash) 0%, transparent 52%),
+    var(--surface);
+}
+.ceremony-stage-winner {
+  border-color: var(--gold);
+  background:
+    radial-gradient(ellipse at 50% 30%, var(--gold-wash) 0%, transparent 62%),
+    var(--surface);
+}
+.ceremony-topline { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.ceremony-options { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.ceremony-counter, .nominee-reveal-kicker, .winner-reveal-kicker { color: var(--muted); font-size: 11px; font-weight: 900; letter-spacing: .14em; }
+.ceremony-counter { white-space: nowrap; }
+.ceremony-progress { display: flex; gap: 5px; margin: 18px 0 26px; }
+.ceremony-progress span { height: 3px; flex: 1; border-radius: 9px; background: var(--line); }
+.ceremony-progress span.is-complete { background: var(--gold); }
+.ceremony-progress span.is-current { background: var(--gold-bright); box-shadow: 0 0 12px color-mix(in srgb, var(--gold-bright) 55%, transparent); }
+.ceremony-title { margin: 0; text-align: center; font-size: clamp(28px, 6vw, 44px); letter-spacing: -.045em; }
+.ceremony-description { text-align: center; }
+.spotlight {
+  position: relative;
+  display: grid;
+  min-height: 310px;
+  place-items: center;
+  margin: 24px 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: radial-gradient(ellipse at 50% 26%, color-mix(in srgb, var(--gold-bright) 16%, transparent), transparent 58%), var(--bg);
+}
+.spotlight::before, .spotlight::after { content: ""; position: absolute; top: -30%; width: 26%; height: 150%; pointer-events: none; opacity: .25; filter: blur(25px); background: linear-gradient(180deg, transparent, var(--gold-bright), transparent); }
+.spotlight::before { left: 18%; transform: rotate(24deg); }
+.spotlight::after { right: 18%; transform: rotate(-24deg); }
+.nominee-reveal, .nominee-awaiting { position: relative; z-index: 1; width: min(100%, 520px); padding: 28px 20px; text-align: center; animation: nominee-enter .7s cubic-bezier(.16, 1, .3, 1) both; }
+.nominee-reveal-kicker { color: var(--gold); }
+.spotlight-photo-wrap, .winner-photo-wrap { display: grid; width: 148px; height: 148px; place-items: center; margin: 18px auto; overflow: hidden; border: 3px solid var(--gold-bright); border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 8px color-mix(in srgb, var(--gold-bright) 12%, transparent), 0 0 48px color-mix(in srgb, var(--gold-bright) 28%, transparent); }
+.spotlight-photo-wrap .nominee-photo, .winner-photo-wrap .nominee-photo { width: 100%; height: 100%; flex: initial; border-radius: 50%; font-size: 56px; }
+.nominee-reveal h3, .winner-reveal-card h3 { margin: 14px 0 6px; font-size: clamp(26px, 6vw, 38px); letter-spacing: -.045em; }
+.nominee-reveal > p { margin: 8px 0; }
+.nominee-reveal-whisper { color: var(--muted); font-size: 12px; font-style: italic; opacity: .8; }
+.nominee-awaiting { color: var(--muted); }
+.envelope-icon { display: inline-grid; width: 68px; height: 68px; place-items: center; border: 1px solid var(--gold); border-radius: 50%; color: var(--gold); font-size: 30px; animation: envelope-pulse 2s ease-in-out infinite; }
+.winner-spotlight {
+  position: relative;
+  display: grid;
+  min-height: 360px;
+  place-items: center;
+  margin: 24px 0;
+  overflow: hidden;
+  border: 1px solid var(--gold);
+  border-radius: 20px;
+  background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--gold-bright) 25%, transparent), transparent 64%), var(--charcoal);
+  color: #fff3d4;
+  animation: winner-stage-enter .65s ease-out both;
+}
+.winner-spotlight::before, .winner-spotlight::after { content: ""; position: absolute; top: -48%; width: 32%; height: 160%; pointer-events: none; opacity: .14; background: linear-gradient(180deg, transparent, #ffe49a, transparent); }
+.winner-spotlight::before { left: 14%; transform: rotate(26deg); }
+.winner-spotlight::after { right: 14%; transform: rotate(-26deg); }
+.winner-light { position: absolute; top: -210px; left: 50%; width: 310px; height: 390px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(ellipse, rgba(255, 219, 126, .26), transparent 68%); animation: winner-light-pulse 2.8s ease-in-out infinite; }
+.winner-reveal-content { position: relative; z-index: 1; width: min(100%, 650px); padding: 30px 20px; text-align: center; }
+.winner-reveal-kicker { color: #f1ca68; }
+.winner-reveal-card { position: relative; margin: 20px auto; padding: 22px 16px; border: 1px solid rgba(241, 202, 104, .45); border-radius: 20px; background: rgba(15, 17, 15, .55); box-shadow: 0 18px 60px rgba(0, 0, 0, .24); animation: winner-emerge .9s cubic-bezier(.16, 1, .3, 1) both; }
+.winner-crown { color: #f1ca68; font-size: 38px; line-height: 1; animation: crown-drop .8s .18s cubic-bezier(.16, 1, .3, 1) both; }
+.winner-reveal-card .winner-label { margin-top: 8px; color: #f1ca68; font-size: 12px; font-weight: 900; letter-spacing: .18em; }
+.winner-photo-wrap { width: 132px; height: 132px; }
+.winner-reveal-card h3 { color: #fff3d4; }
+.winner-vote-line { color: #f1ca68; font-weight: 800; }
+.winner-vote-line span { padding: 0 5px; opacity: .65; }
+.runner-up-list { max-width: 500px; margin: 22px auto 0; text-align: left; animation: nominee-enter .6s .35s ease both; }
+.winner-spotlight .results-nominee { border-color: rgba(255, 243, 212, .16); }
+.winner-spotlight .rank, .winner-spotlight .muted { color: #c9c1ad; }
+.ceremony-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; min-height: 48px; }
+.ceremony-hint { flex-basis: 100%; text-align: center; }
+.photo-dropzone { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; width: 100%; min-width: 230px; padding: 12px; border: 1px dashed var(--line); border-radius: 14px; background: var(--surface); transition: border-color .18s ease, background .18s ease, box-shadow .18s ease; }
+.photo-dropzone-active { border-color: var(--gold); border-style: solid; background: var(--gold-wash); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 17%, transparent); }
+.photo-dropzone-content { display: grid; gap: 5px; }
+.photo-dropzone-content .button { justify-self: start; margin-top: 4px; }
+.photo-preview { width: 68px; height: 68px; object-fit: cover; border-radius: 12px; background: var(--surface-muted); }
+.photo-dropzone > [role="status"] { grid-column: 1 / -1; }
+.photo-upload-success { grid-column: 1 / -1; color: var(--gold); }
+.photo-url-field { grid-column: 1 / -1; width: 100%; margin: 4px 0 0; }
+.photo-url-field label { font-size: 12px; }
+.photo-dropzone .sr-only:focus-visible + .photo-preview { outline: 3px solid var(--gold-bright); outline-offset: 3px; }
+.button-ceremony { background: var(--charcoal); color: #f1ca68; border-color: var(--gold); }
+.button-ceremony:hover { box-shadow: 0 0 22px color-mix(in srgb, var(--gold-bright) 25%, transparent); }
+.recap-stat-card { animation: recap-rise .55s cubic-bezier(.16, 1, .3, 1) both; }
+.recap-stat-card:nth-child(2) { animation-delay: 90ms; }
+.recap-stat-card:nth-child(3) { animation-delay: 180ms; }
+.recap-winners { animation: recap-rise .6s .15s ease both; }
+.recap-winner-card { animation: recap-rise .55s cubic-bezier(.16, 1, .3, 1) both; }
+.recap-category-card { animation: recap-rise .55s cubic-bezier(.16, 1, .3, 1) both; }
+
+@media (hover: hover) and (pointer: fine) {
+  .category-card:hover, .recap-stat-card:hover { transform: translateY(-4px); box-shadow: 0 20px 46px rgba(32, 37, 35, .14); border-color: color-mix(in srgb, var(--gold) 55%, var(--line)); }
+  .nominee-option:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--gold); background: var(--gold-wash); box-shadow: 0 8px 20px rgba(32, 37, 35, .09); }
+  .nominee-option:hover:not(:disabled) .nominee-photo { transform: scale(1.06); }
+  .nominee-photo { transition: transform .22s ease; }
+  .results-nominee:hover { background: color-mix(in srgb, var(--gold-wash) 55%, transparent); }
+  .nav-links a { transition: color .18s ease, transform .18s ease; }
+  .nav-links a:hover { transform: translateY(-1px); }
+  .recap-winner-card:hover { transform: translateY(-4px) scale(1.01); box-shadow: 0 14px 34px color-mix(in srgb, var(--gold) 16%, transparent); }
+}
+.button:active, .nominee-option:active:not(:disabled) { transform: scale(.98); }
+.button:disabled, .nominee-option:disabled { cursor: not-allowed; opacity: .62; }
+
+@keyframes nominee-enter {
+  from { opacity: 0; transform: translateY(28px) scale(.96); filter: blur(6px); }
+  to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+@keyframes winner-stage-enter {
+  from { opacity: .3; transform: scale(.97); filter: brightness(.55); }
+  to { opacity: 1; transform: scale(1); filter: brightness(1); }
+}
+@keyframes winner-emerge {
+  0% { opacity: 0; transform: translateY(35px) scale(.82); filter: brightness(.45) blur(8px); }
+  60% { opacity: 1; transform: translateY(-5px) scale(1.025); filter: brightness(1.2) blur(0); }
+  100% { opacity: 1; transform: translateY(0) scale(1); filter: brightness(1); }
+}
+@keyframes crown-drop {
+  from { opacity: 0; transform: translateY(-32px) rotate(-18deg) scale(.7); }
+  70% { opacity: 1; transform: translateY(5px) rotate(5deg) scale(1.14); }
+  to { transform: translateY(0) rotate(0) scale(1); }
+}
+@keyframes winner-light-pulse {
+  0%, 100% { opacity: .55; transform: translateX(-50%) scale(.94); }
+  50% { opacity: 1; transform: translateX(-50%) scale(1.08); }
+}
+@keyframes envelope-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--gold-bright) 0%, transparent); }
+  50% { box-shadow: 0 0 0 12px color-mix(in srgb, var(--gold-bright) 12%, transparent); }
+}
+@keyframes recap-rise {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
 @media (max-width: 600px) {
   .page-shell { width: min(100% - 22px, 1040px); }
   .topbar-inner { min-height: 62px; gap: 8px; }
@@ -120,4 +264,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .main-content { padding-top: 20px; }
   .hero { border-radius: 18px; }
   .card { padding: 16px; }
+  .spotlight { min-height: 280px; }
+  .spotlight-photo-wrap { width: 124px; height: 124px; }
+  .winner-spotlight { min-height: 330px; }
+  .winner-photo-wrap { width: 112px; height: 112px; }
+  .ceremony-controls { align-items: stretch; }
+  .ceremony-controls .button { width: 100%; }
 }

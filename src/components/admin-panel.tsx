@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 type Nominee = { id: string; name: string; photo_url: string | null; citation: string };
 type Category = { id: string; title: string; description: string; sort_order: number; nominees: Nominee[] };
@@ -14,6 +14,116 @@ type SettingsForm = {
   hasGroupAccessCode: boolean;
 };
 type Turnout = { registered: number; categories: { id: string; title: string; voted: number }[]; unfinished: string[] };
+
+async function optimizeNomineePhoto(file: File): Promise<File> {
+  const source = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = source;
+    await image.decode();
+    const scale = Math.min(1, 1200 / image.naturalWidth, 1200 / image.naturalHeight);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("This browser could not prepare the image.");
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((result) => result ? resolve(result) : reject(new Error("This image could not be compressed.")), "image/webp", 0.82);
+    });
+    return new File([blob], `${file.name.replace(/\.[^.]+$/, "")}.webp`, { type: "image/webp", lastModified: file.lastModified });
+  } finally {
+    URL.revokeObjectURL(source);
+  }
+}
+
+function PhotoPicker({ value, onChange, label }: { value: string; onChange: (value: string) => void; label: string }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const fieldId = useId();
+  const [dragging, setDragging] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  async function upload(file?: File) {
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setMessage("Choose a JPEG, PNG, or WebP image.");
+      return;
+    }
+    if (file.size === 0 || file.size > 15 * 1024 * 1024) {
+      setMessage("Choose an image smaller than 15 MB.");
+      return;
+    }
+
+    setBusy(true);
+    setMessage("Optimizing image…");
+    try {
+      const optimized = await optimizeNomineePhoto(file);
+      if (optimized.size > 4 * 1024 * 1024) {
+        throw new Error("This image is still too large after optimization. Try a smaller image.");
+      }
+      setMessage("Uploading image…");
+      const formData = new FormData();
+      formData.set("file", optimized);
+      const response = await fetch("/api/admin/nominees/photo", { method: "POST", body: formData });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error ?? "Photo upload failed.");
+      onChange(result.photoUrl);
+      setMessage("Photo uploaded.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Photo upload failed.");
+    } finally {
+      setBusy(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  }
+
+  return (
+    <div
+      className={`photo-dropzone ${dragging ? "photo-dropzone-active" : ""}`}
+      onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
+      onDragLeave={(event) => {
+        const nextTarget = event.relatedTarget;
+        if (!(nextTarget instanceof Node) || !event.currentTarget.contains(nextTarget)) setDragging(false);
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        setDragging(false);
+        void upload(event.dataTransfer.files[0]);
+      }}
+      aria-label={`${label} photo upload area`}
+    >
+      <input
+        ref={inputRef}
+        className="sr-only"
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        aria-label={`Choose ${label.toLowerCase()} image`}
+        onChange={(event) => void upload(event.currentTarget.files?.[0])}
+      />
+      {value && <img className="photo-preview" src={value} alt={`${label} preview`} />}
+      <div className="photo-dropzone-content">
+        <strong>{label}</strong>
+        <span className="muted small">{busy ? message : "Drop an image here or choose a file · JPEG, PNG, WebP · optimized on upload"}</span>
+        <button type="button" className="button button-secondary button-small" disabled={busy} onClick={() => inputRef.current?.click()}>
+          {busy ? "Uploading…" : value ? "Change photo" : "Choose photo"}
+        </button>
+      </div>
+      {message && <span className={`small ${message === "Photo uploaded." ? "photo-upload-success" : "notice-error"}`} role="status">{message}</span>}
+      <div className="field photo-url-field">
+        <label htmlFor={`photo-url-${fieldId}`}>Or use an image URL</label>
+        <input
+          id={`photo-url-${fieldId}`}
+          className="input"
+          type="url"
+          placeholder="https://"
+          value={value}
+          onChange={(event) => { setMessage(""); onChange(event.target.value); }}
+        />
+      </div>
+    </div>
+  );
+}
 
 function toEATInput(value: string | null): string {
   if (!value) return "";
@@ -318,9 +428,13 @@ function CategoryAdmin({
         return <div key={nominee.id} className="notice" style={{ background: "var(--surface)" }}>
           <div className="inline-form">
             <div className="field"><label>Name</label><input className="input" value={values.name} onChange={(event) => setEditing((current) => ({ ...current, [nominee.id]: { ...values, name: event.target.value } }))} /></div>
-            <div className="field"><label>Photo URL</label><input className="input" type="url" value={values.photoUrl} onChange={(event) => setEditing((current) => ({ ...current, [nominee.id]: { ...values, photoUrl: event.target.value } }))} /></div>
             <div className="field"><label>Citation</label><input className="input" value={values.citation} onChange={(event) => setEditing((current) => ({ ...current, [nominee.id]: { ...values, citation: event.target.value } }))} /></div>
           </div>
+          <PhotoPicker
+            label={`Photo for ${nominee.name}`}
+            value={values.photoUrl}
+            onChange={(photoUrl) => setEditing((current) => ({ ...current, [nominee.id]: { ...values, photoUrl } }))}
+          />
           <div className="toolbar">
             <button className="button button-secondary button-small" onClick={() => void onAction(() => request(`/api/admin/nominees/${nominee.id}`, "PATCH", values), "Nominee updated.")}>Save nominee</button>
             <button className="button button-danger button-small" onClick={() => {
@@ -333,8 +447,12 @@ function CategoryAdmin({
       })}
       <form className="inline-form" onSubmit={onCreateNominee}>
         <div className="field"><label>Add nominee</label><input className="input" placeholder="Name" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} required /></div>
-        <div className="field"><label>Photo URL (optional)</label><input className="input" type="url" placeholder="https://" value={draft.photoUrl} onChange={(event) => setDraft({ ...draft, photoUrl: event.target.value })} /></div>
         <div className="field"><label>One-line citation</label><input className="input" placeholder="Why they’re nominated" value={draft.citation} onChange={(event) => setDraft({ ...draft, citation: event.target.value })} /></div>
+        <PhotoPicker
+          label={`Photo for new nominee in ${category.title}`}
+          value={draft.photoUrl}
+          onChange={(photoUrl) => setDraft({ ...draft, photoUrl })}
+        />
         <button className="button button-primary button-small">Add nominee</button>
       </form>
     </article>

@@ -22,7 +22,7 @@ A private, mobile-first awards ballot for a friends' group chat. Voters register
    ```
 
 3. Create a Supabase project. In **Project Settings → API**, copy the project URL and the `service_role` key. Keep the key private.
-4. In the Supabase SQL Editor, run `supabase/migrations/202612160001_initial_schema.sql`. Optionally run `supabase/seed.sql` for example categories and nominees.
+4. In the Supabase SQL Editor, run `supabase/migrations/202612160001_initial_schema.sql` and `supabase/migrations/202612160002_nominee_photo_storage.sql`. Optionally run `supabase/seed.sql` for example categories and nominees.
 5. Copy `.env.example` to `.env.local` and set:
    - `SUPABASE_URL`: your Supabase project URL.
    - `SUPABASE_SERVER_KEY`: the server-only service-role key or a Supabase secret key. Do not use a publishable key.
@@ -37,7 +37,7 @@ A private, mobile-first awards ballot for a friends' group chat. Voters register
 
    Visit `http://localhost:3000/control-room`, sign in with `ADMIN_PASSWORD`, set a group access code, create categories and nominees, and set the deadline and reveal time. Share the group code with voters. Voters register at `/login`.
 
-The Supabase free tier may pause an inactive project; the first request after inactivity can take longer. Use optimized, publicly accessible photo URLs to keep mobile data usage low. Photos are loaded lazily; this app does not proxy or re-encode third-party images.
+The Supabase free tier may pause an inactive project; the first request after inactivity can take longer. Admin can drag an image into the nominee photo box or choose a local image file. JPEG, PNG, and WebP files up to 15 MB are resized to at most 1200 pixels and converted to WebP in the browser before upload (4 MB upload limit). The photo migration creates a public display bucket; only authenticated server routes can upload images. Images load lazily. Photo URLs can also be entered directly.
 
 ### Local troubleshooting
 
@@ -52,6 +52,8 @@ The Supabase free tier may pause an inactive project; the first request after in
 The migration enables row-level security and revokes direct table/function access from `anon` and `authenticated`. This application does not use Supabase from the browser; requests go to Next.js route handlers, which authenticate the signed cookie and use the service-role key on the server.
 
 If you change the schema, create a new migration rather than editing a migration already applied to a deployed database. Never commit `.env.local`, service keys, or the real admin password.
+
+The timed results ceremony starts automatically. Nominees and winners are advanced on a schedule, and the admin can pause or resume the presentation. Optional synthesized ceremony chimes are available via **Turn sound on**; a click is required to enable audio in browsers.
 
 ## Deploy to Vercel
 
