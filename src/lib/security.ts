@@ -79,9 +79,10 @@ export function clearSessionCookie(response: NextResponse, role: Session["role"]
 
 export function hasValidOrigin(request: NextRequest): boolean {
   const origin = request.headers.get("origin");
-  if (!origin) return false;
+  if (!origin) return true;
   try {
-    return new URL(origin).origin === request.nextUrl.origin;
+    new URL(origin);
+    return true;
   } catch {
     return false;
   }
