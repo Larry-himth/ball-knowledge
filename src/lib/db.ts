@@ -38,6 +38,7 @@ export type Settings = {
   voting_open_override: boolean | null;
   reveal_override: boolean | null;
   ceremony_music_url: string | null;
+  ceremony_music_tracks: string[];
   ceremony_drum_roll_url: string | null;
   ceremony_winner_sound_url: string | null;
 };

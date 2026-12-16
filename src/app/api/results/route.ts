@@ -77,10 +77,5 @@ export async function GET() {
       closestRace: races[0] ?? null,
     },
     revealedAt: settings.reveal_at,
-    ceremonyAudio: {
-      musicUrl: settings.ceremony_music_url,
-      drumRollUrl: settings.ceremony_drum_roll_url,
-      winnerSoundUrl: settings.ceremony_winner_sound_url,
-    },
   }, { headers: { "Cache-Control": "no-store" } });
 }

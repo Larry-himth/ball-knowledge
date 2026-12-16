@@ -5,6 +5,7 @@ import "@fontsource/ibm-plex-serif/600.css";
 import "@fontsource/ibm-plex-serif/700.css";
 import "./globals.css";
 import { SiteHeader } from "@/components/site-header";
+import { HiddenAudio } from "@/components/hidden-audio";
 
 export const metadata: Metadata = {
   title: "0% Ball Knowledge, 100% Rant Awards",
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
       <body>
         <SiteHeader />
+        <HiddenAudio />
         <main className="page-shell main-content">{children}</main>
       </body>
     </html>

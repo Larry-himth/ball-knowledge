@@ -7,7 +7,8 @@ type Category = { id: string; title: string; description: string; sort_order: nu
 type SettingsForm = {
   votingDeadline: string;
   revealAt: string;
-  ceremonyMusicUrl: string;
+  ceremonyMusicTracks: string[];
+  ceremonyMusicUrlDraft: string;
   ceremonyDrumRollUrl: string;
   ceremonyWinnerSoundUrl: string;
   allowVoteChanges: boolean;
@@ -128,6 +129,75 @@ function PhotoPicker({ value, onChange, label }: { value: string; onChange: (val
   );
 }
 
+function AudioUpload({ label, onUpload, multiple = true }: { label: string; onUpload: (url: string) => void; multiple?: boolean }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  async function upload(files: FileList | File[]) {
+    const selected = Array.from(files);
+    if (!multiple) selected.splice(1);
+    if (!selected.length) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      for (const file of selected) {
+        if (file.size === 0 || file.size > 4 * 1024 * 1024) {
+          throw new Error("Audio files must be smaller than 4 MB.");
+        }
+        const formData = new FormData();
+        formData.set("file", file);
+        const response = await fetch("/api/admin/ceremony-audio/upload", { method: "POST", body: formData });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error ?? "Audio upload failed.");
+        onUpload(result.audioUrl);
+      }
+      setMessage(`${selected.length} audio file${selected.length === 1 ? "" : "s"} uploaded.`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Audio upload failed.");
+    } finally {
+      setBusy(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  }
+
+  return (
+    <div
+      className={`photo-dropzone ${dragging ? "photo-dropzone-active" : ""}`}
+      onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
+      onDragLeave={(event) => {
+        const nextTarget = event.relatedTarget;
+        if (!(nextTarget instanceof Node) || !event.currentTarget.contains(nextTarget)) setDragging(false);
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        setDragging(false);
+        void upload(event.dataTransfer.files);
+      }}
+      aria-label={`${label} audio upload area`}
+    >
+      <input
+        ref={inputRef}
+        className="sr-only"
+        type="file"
+        accept="audio/mpeg,audio/mp4,audio/aac,audio/wav,audio/x-wav,audio/ogg,audio/webm,audio/opus"
+        multiple={multiple}
+        aria-label={`Choose ${label.toLowerCase()} audio files`}
+        onChange={(event) => void upload(event.currentTarget.files ?? [])}
+      />
+      <div className="photo-dropzone-content">
+        <strong>{label}</strong>
+        <span className="muted small">Drop audio files here or choose files · MP3, M4A, AAC, WAV, OGG, OPUS, WebM · max 4 MB each</span>
+        <button type="button" className="button button-secondary button-small" disabled={busy} onClick={() => inputRef.current?.click()}>
+          {busy ? "Uploading…" : "Choose audio"}
+        </button>
+      </div>
+      {message && <span className={`small ${message.endsWith("uploaded.") ? "photo-upload-success" : "notice-error"}`} role="status">{message}</span>}
+    </div>
+  );
+}
+
 function toEATInput(value: string | null): string {
   if (!value) return "";
   const parts = new Intl.DateTimeFormat("sv-SE", {
@@ -206,7 +276,7 @@ export function AdminPanel() {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [message, setMessage] = useState("");
   const [settings, setSettings] = useState<SettingsForm>({
-    votingDeadline: "", revealAt: "", ceremonyMusicUrl: "", ceremonyDrumRollUrl: "", ceremonyWinnerSoundUrl: "", allowVoteChanges: true,
+    votingDeadline: "", revealAt: "", ceremonyMusicTracks: [], ceremonyMusicUrlDraft: "", ceremonyDrumRollUrl: "", ceremonyWinnerSoundUrl: "", allowVoteChanges: true,
     votingOpenOverride: "scheduled", revealOverride: "scheduled", groupAccessCode: "", hasGroupAccessCode: false,
   });
   const [categories, setCategories] = useState<Category[]>([]);
@@ -223,7 +293,7 @@ export function AdminPanel() {
         request<{
           votingDeadline: string | null;
           revealAt: string | null;
-          ceremonyMusicUrl: string | null;
+          ceremonyMusicTracks: string[];
           ceremonyDrumRollUrl: string | null;
           ceremonyWinnerSoundUrl: string | null;
           allowVoteChanges: boolean;
@@ -237,7 +307,8 @@ export function AdminPanel() {
       setSettings({
         votingDeadline: toEATInput(settingsData.votingDeadline),
         revealAt: toEATInput(settingsData.revealAt),
-        ceremonyMusicUrl: settingsData.ceremonyMusicUrl ?? "",
+        ceremonyMusicTracks: settingsData.ceremonyMusicTracks ?? [],
+        ceremonyMusicUrlDraft: "",
         ceremonyDrumRollUrl: settingsData.ceremonyDrumRollUrl ?? "",
         ceremonyWinnerSoundUrl: settingsData.ceremonyWinnerSoundUrl ?? "",
         allowVoteChanges: settingsData.allowVoteChanges,
@@ -277,7 +348,7 @@ export function AdminPanel() {
     const payload: Record<string, unknown> = {
       votingDeadline: fromEATInput(settings.votingDeadline),
       revealAt: fromEATInput(settings.revealAt),
-      ceremonyMusicUrl: settings.ceremonyMusicUrl.trim() || null,
+      ceremonyMusicTracks: settings.ceremonyMusicTracks,
       ceremonyDrumRollUrl: settings.ceremonyDrumRollUrl.trim() || null,
       ceremonyWinnerSoundUrl: settings.ceremonyWinnerSoundUrl.trim() || null,
       allowVoteChanges: settings.allowVoteChanges,
@@ -334,20 +405,47 @@ export function AdminPanel() {
           <label className="toolbar" style={{ margin: "14px 0" }}><input type="checkbox" checked={settings.allowVoteChanges} onChange={(event) => setSettings({ ...settings, allowVoteChanges: event.target.checked })} /> Allow voters to change their votes before voting closes</label>
           <div className="field"><label htmlFor="group-code">Group access code {settings.hasGroupAccessCode ? "(set; leave blank to keep current)" : "(required before registration)"}</label><input id="group-code" className="input" autoComplete="new-password" value={settings.groupAccessCode} onChange={(event) => setSettings({ ...settings, groupAccessCode: event.target.value })} /></div>
           <div className="ceremony-audio-settings">
-            <h3>Ceremony music & sound</h3>
-            <p className="muted small">Add HTTPS links to direct audio files, Spotify, SoundCloud, or YouTube. Embedded players may need the viewer to press play; direct audio links can play during the timed ceremony. Leave blank to use the built-in fanfare.</p>
-            <div className="field">
-              <label htmlFor="ceremony-music">Background music URL</label>
-              <input id="ceremony-music" className="input" type="url" inputMode="url" placeholder="https://open.spotify.com/track/…" value={settings.ceremonyMusicUrl} onChange={(event) => setSettings({ ...settings, ceremonyMusicUrl: event.target.value })} />
+            <h3>Private background music & reveal sounds</h3>
+            <p className="muted small">Audio plays privately for signed-in voters and is never shown as a player or track list. Upload audio files or use direct HTTPS audio-file links; Spotify, YouTube, and SoundCloud pages cannot be played invisibly by a website.</p>
+            <AudioUpload
+              label="Add background tracks"
+              onUpload={(url) => setSettings((current) => ({ ...current, ceremonyMusicTracks: [...current.ceremonyMusicTracks, url] }))}
+            />
+            <div className="grid" style={{ marginTop: 12 }}>
+              {settings.ceremonyMusicTracks.map((track, index) => (
+                <div className="toolbar" key={`${track}-${index}`}>
+                  <span className="muted small">Track {index + 1}</span>
+                  <div className="toolbar">
+                    <button type="button" className="button button-secondary button-small" disabled={index === 0} aria-label={`Move track ${index + 1} up`} onClick={() => setSettings((current) => {
+                      const tracks = [...current.ceremonyMusicTracks];
+                      [tracks[index - 1], tracks[index]] = [tracks[index], tracks[index - 1]];
+                      return { ...current, ceremonyMusicTracks: tracks };
+                    })}>Move up</button>
+                    <button type="button" className="button button-secondary button-small" disabled={index === settings.ceremonyMusicTracks.length - 1} aria-label={`Move track ${index + 1} down`} onClick={() => setSettings((current) => {
+                      const tracks = [...current.ceremonyMusicTracks];
+                      [tracks[index + 1], tracks[index]] = [tracks[index], tracks[index + 1]];
+                      return { ...current, ceremonyMusicTracks: tracks };
+                    })}>Move down</button>
+                    <button type="button" className="button button-secondary button-small" onClick={() => setSettings((current) => ({ ...current, ceremonyMusicTracks: current.ceremonyMusicTracks.filter((_, trackIndex) => trackIndex !== index) }))}>Remove</button>
+                  </div>
+                </div>
+              ))}
             </div>
-            <div className="grid grid-two">
-              <div className="field">
-                <label htmlFor="ceremony-drum-roll">Drum roll / suspense sound URL</label>
-                <input id="ceremony-drum-roll" className="input" type="url" inputMode="url" placeholder="Direct audio or supported player link" value={settings.ceremonyDrumRollUrl} onChange={(event) => setSettings({ ...settings, ceremonyDrumRollUrl: event.target.value })} />
+            <div className="field" style={{ marginTop: 12 }}>
+              <label htmlFor="ceremony-music-url">Add a background track URL</label>
+              <div className="inline-form">
+                <input id="ceremony-music-url" className="input" type="url" inputMode="url" placeholder="https://example.com/song.mp3" value={settings.ceremonyMusicUrlDraft} onChange={(event) => setSettings({ ...settings, ceremonyMusicUrlDraft: event.target.value })} />
+                <button type="button" className="button button-secondary" disabled={!settings.ceremonyMusicUrlDraft.trim()} onClick={() => setSettings((current) => ({ ...current, ceremonyMusicTracks: [...current.ceremonyMusicTracks, current.ceremonyMusicUrlDraft.trim()], ceremonyMusicUrlDraft: "" }))}>Add track</button>
               </div>
-              <div className="field">
-                <label htmlFor="ceremony-winner-sound">Winner reveal sound URL</label>
-                <input id="ceremony-winner-sound" className="input" type="url" inputMode="url" placeholder="Direct audio or supported player link" value={settings.ceremonyWinnerSoundUrl} onChange={(event) => setSettings({ ...settings, ceremonyWinnerSoundUrl: event.target.value })} />
+            </div>
+            <div className="grid grid-two" style={{ marginTop: 14 }}>
+              <div>
+                <AudioUpload multiple={false} label="Upload drum roll / suspense sound" onUpload={(url) => setSettings((current) => ({ ...current, ceremonyDrumRollUrl: url }))} />
+                <div className="field"><label htmlFor="ceremony-drum-roll">Or direct audio URL</label><input id="ceremony-drum-roll" className="input" type="url" inputMode="url" placeholder="https://example.com/drum-roll.mp3" value={settings.ceremonyDrumRollUrl} onChange={(event) => setSettings({ ...settings, ceremonyDrumRollUrl: event.target.value })} /></div>
+              </div>
+              <div>
+                <AudioUpload multiple={false} label="Upload winner reveal sound" onUpload={(url) => setSettings((current) => ({ ...current, ceremonyWinnerSoundUrl: url }))} />
+                <div className="field"><label htmlFor="ceremony-winner-sound">Or direct audio URL</label><input id="ceremony-winner-sound" className="input" type="url" inputMode="url" placeholder="https://example.com/winner.mp3" value={settings.ceremonyWinnerSoundUrl} onChange={(event) => setSettings({ ...settings, ceremonyWinnerSoundUrl: event.target.value })} /></div>
               </div>
             </div>
           </div>
