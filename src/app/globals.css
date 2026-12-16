@@ -81,6 +81,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .card h2, .card h3 { margin-top: 0; }
 .category-card { padding: 22px; }
 .category-card h3 { font-size: 22px; margin: 0 0 7px; letter-spacing: -.035em; }
+.category-choice { display: flex; width: 100%; flex-direction: column; align-items: flex-start; gap: 8px; text-align: left; color: var(--text); cursor: pointer; }
+.category-choice-title { font-size: 22px; letter-spacing: -.035em; }
 .nominee-grid { display: grid; gap: 10px; margin-top: 18px; }
 .nominee-option { display: flex; width: 100%; text-align: left; align-items: center; gap: 13px; padding: 12px; min-height: 72px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--text); cursor: pointer; transition: transform .2s ease, border-color .2s ease, background .2s ease, box-shadow .2s ease; }
 .nominee-option[aria-pressed="true"] { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold-wash); }
@@ -110,6 +112,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .winner-share h2 { color: #f1ca68; }
 .winner-share p { color: #f4eddd; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.user-audio-control { position: fixed; z-index: 20; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); }
 
 .ceremony-stage {
   position: relative;

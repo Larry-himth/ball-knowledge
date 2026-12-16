@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
   const auth = await requireSession(request, "admin");
   if ("response" in auth) return auth.response;
   const { data, error } = await db.from("categories")
-    .select("id,title,description,sort_order,nominees(id,name,photo_url,citation)")
+    .select("id,title,description,music_url,sort_order,nominees(id,name,photo_url,citation)")
     .order("sort_order");
   if (error) return apiError("Categories could not be loaded.", 500);
   return NextResponse.json({ categories: data ?? [] });

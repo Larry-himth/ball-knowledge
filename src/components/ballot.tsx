@@ -24,6 +24,7 @@ export function Ballot() {
   const [viewer, setViewer] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState("");
 
@@ -38,10 +39,27 @@ export function Ballot() {
     setViewer(session.user?.role === "voter");
   }
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    void load();
+    return () => {
+      window.dispatchEvent(new CustomEvent("rant-category-audio", { detail: null }));
+    };
+  }, []);
 
   const submitted = useMemo(() => new Set(data?.myVotes.map((vote) => vote.categoryId) ?? []), [data]);
-  const pickedCount = data ? data.categories.filter((category) => Boolean(drafts[category.id])).length : 0;
+  const selectedCategory = data?.categories.find((category) => category.id === selectedCategoryId);
+
+  function openCategory(categoryId: string) {
+    setSelectedCategoryId(categoryId);
+    setConfirming(null);
+    window.dispatchEvent(new CustomEvent("rant-category-audio", { detail: categoryId }));
+  }
+
+  function closeCategory() {
+    setSelectedCategoryId(null);
+    setConfirming(null);
+    window.dispatchEvent(new CustomEvent("rant-category-audio", { detail: null }));
+  }
 
   async function save(category: Category) {
     if (!viewer) return;
@@ -71,65 +89,73 @@ export function Ballot() {
 
   if (!data) return <p className="notice" role="status">{message || "Loading the ballot…"}</p>;
 
+  if (!selectedCategory) {
+    return (
+      <>
+        {message && <p className="notice" role="status">{message}</p>}
+        <div className="grid">
+          {data.categories.map((category, index) => (
+            <button key={category.id} type="button" className="card category-card category-choice" onClick={() => openCategory(category.id)}>
+              <span className="eyebrow">Category {index + 1}</span>
+              <strong className="category-choice-title">{category.title}</strong>
+              {category.description && <span className="muted small">{category.description}</span>}
+              <span className="muted small">{submitted.has(category.id) ? "Your vote is saved" : "Choose nominees →"}</span>
+            </button>
+          ))}
+          {!data.categories.length && <p className="muted">Categories haven’t been added yet.</p>}
+        </div>
+      </>
+    );
+  }
+
+  const currentVote = data.myVotes.find((vote) => vote.categoryId === selectedCategory.id)?.nomineeId;
+  const hasChanged = currentVote && drafts[selectedCategory.id] !== currentVote;
+  const canChange = !currentVote || data.allowVoteChanges;
+  const selected = selectedCategory.nominees.find((nominee) => nominee.id === drafts[selectedCategory.id]);
+
   return (
     <>
-      <section className="card" style={{ margin: "22px 0" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, marginBottom: 10 }}>
-          <strong>{viewer ? `You've voted in ${submitted.size} of ${data.categories.length} categories` : "Sign in to save your ballot"}</strong>
-          <span className="muted small">{data.votingOpen ? "Voting open" : "Voting closed"}</span>
-        </div>
-        <div className="progress-track" role="progressbar" aria-label="Ballot progress" aria-valuenow={submitted.size} aria-valuemin={0} aria-valuemax={data.categories.length}>
-          <div className="progress-fill" style={{ width: `${data.categories.length ? submitted.size / data.categories.length * 100 : 0}%` }} />
-        </div>
+      <button className="button button-secondary button-small" type="button" onClick={closeCategory}>← All categories</button>
+      <section className="card" style={{ margin: "16px 0" }}>
+        <div className="eyebrow">{submitted.size} of {data.categories.length} categories voted</div>
+        <h2 style={{ margin: "8px 0" }}>{selectedCategory.title}</h2>
+        {selectedCategory.description && <p className="muted">{selectedCategory.description}</p>}
         {!viewer && <p className="small"><Link href="/login" style={{ color: "var(--gold)" }}>Register or sign in</Link> before submitting a vote.</p>}
         {!data.votingOpen && <p className="muted small">Ballot submissions are closed. Results remain hidden until the scheduled reveal.</p>}
         {viewer && !data.allowVoteChanges && <p className="muted small">Saved votes are locked and cannot be changed.</p>}
       </section>
       {message && <p className="notice" role="status">{message}</p>}
-      <div className="grid">
-        {data.categories.map((category, index) => {
-          const currentVote = data.myVotes.find((vote) => vote.categoryId === category.id)?.nomineeId;
-          const hasChanged = currentVote && drafts[category.id] !== currentVote;
-          const canChange = !currentVote || data.allowVoteChanges;
-          const selected = category.nominees.find((nominee) => nominee.id === drafts[category.id]);
-          return (
-            <section key={category.id} className="card category-card">
-              <div className="eyebrow">Category {index + 1}</div>
-              <h3>{category.title}</h3>
-              {category.description && <p className="muted small">{category.description}</p>}
-              <div className="nominee-grid">
-                {category.nominees.map((nominee) => (
-                  <button
-                    key={nominee.id}
-                    className="nominee-option"
-                    type="button"
-                    aria-pressed={drafts[category.id] === nominee.id}
-                    disabled={!canChange || !data.votingOpen}
-                    onClick={() => { setDrafts((value) => ({ ...value, [category.id]: nominee.id })); setConfirming(category.id); }}
-                  >
-                    <NomineePhoto nominee={nominee} />
-                    <span><strong>{nominee.name}</strong>{nominee.citation && <span className="muted small" style={{ display: "block" }}>{nominee.citation}</span>}</span>
-                    {currentVote === nominee.id && <span className="muted small" style={{ marginLeft: "auto" }}>Your pick</span>}
-                  </button>
-                ))}
-                {!category.nominees.length && <p className="muted small">No nominees have been added yet.</p>}
-              </div>
-              {confirming === category.id && selected && data.votingOpen && canChange && (
-                <div className="notice">
-                  <strong>Confirm your pick:</strong> {selected.name}
-                  <div className="row-actions" style={{ marginTop: 12 }}>
-                    <button className="button button-primary button-small" disabled={busy === category.id || !viewer} onClick={() => void save(category)}>
-                      {busy === category.id ? "Saving…" : "Confirm vote"}
-                    </button>
-                    <button className="button button-secondary button-small" onClick={() => setConfirming(null)}>Not yet</button>
-                  </div>
-                </div>
-              )}
-              {submitted.has(category.id) && !hasChanged && <p className="small" style={{ color: "var(--gold)" }}>✓ Vote saved</p>}
-            </section>
-          );
-        })}
-      </div>
+      <section className="card category-card">
+        <div className="nominee-grid">
+          {selectedCategory.nominees.map((nominee) => (
+            <button
+              key={nominee.id}
+              className="nominee-option"
+              type="button"
+              aria-pressed={drafts[selectedCategory.id] === nominee.id}
+              disabled={!canChange || !data.votingOpen}
+              onClick={() => { setDrafts((value) => ({ ...value, [selectedCategory.id]: nominee.id })); setConfirming(selectedCategory.id); }}
+            >
+              <NomineePhoto nominee={nominee} />
+              <span><strong>{nominee.name}</strong>{nominee.citation && <span className="muted small" style={{ display: "block" }}>{nominee.citation}</span>}</span>
+              {currentVote === nominee.id && <span className="muted small" style={{ marginLeft: "auto" }}>Your pick</span>}
+            </button>
+          ))}
+          {!selectedCategory.nominees.length && <p className="muted small">No nominees have been added yet.</p>}
+        </div>
+        {confirming === selectedCategory.id && selected && data.votingOpen && canChange && (
+          <div className="notice">
+            <strong>Confirm your pick:</strong> {selected.name}
+            <div className="row-actions" style={{ marginTop: 12 }}>
+              <button className="button button-primary button-small" disabled={busy === selectedCategory.id || !viewer} onClick={() => void save(selectedCategory)}>
+                {busy === selectedCategory.id ? "Saving…" : "Confirm vote"}
+              </button>
+              <button className="button button-secondary button-small" onClick={() => setConfirming(null)}>Not yet</button>
+            </div>
+          </div>
+        )}
+        {submitted.has(selectedCategory.id) && !hasChanged && <p className="small" style={{ color: "var(--gold)" }}>✓ Vote saved</p>}
+      </section>
     </>
   );
 }

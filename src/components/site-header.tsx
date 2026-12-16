@@ -53,13 +53,13 @@ export function SiteHeader() {
   async function signOut() {
     setAuthMessage("");
     try {
-      const endpoint = viewer?.role === "admin" ? "/api/admin/logout" : "/api/auth/logout";
+      const isAdmin = viewer?.role === "admin";
+      const endpoint = isAdmin ? "/api/admin/logout" : "/api/auth/logout";
       const response = await fetch(endpoint, { method: "POST" });
       if (!response.ok) throw new Error("Sign out could not be completed.");
-      const remainingSession = await fetch("/api/session").then((sessionResponse) => sessionResponse.json());
-      setViewer(remainingSession.user);
-      window.dispatchEvent(new CustomEvent("rant-session-change", { detail: { user: remainingSession.user } }));
-      if (!remainingSession.user) window.location.assign("/login");
+      setViewer(null);
+      window.dispatchEvent(new CustomEvent("rant-session-change", { detail: { user: null } }));
+      window.location.assign(isAdmin ? "/control-room" : "/login");
     } catch (error) {
       setAuthMessage(error instanceof Error ? error.message : "Sign out could not be completed.");
     }
@@ -76,7 +76,7 @@ export function SiteHeader() {
           <Link href="/categories">Ballot</Link>
           <Link href="/results">Results</Link>
           {sessionLoaded && (viewer?.role === "admin"
-            ? <><Link href="/control-room">Admin</Link><button className="button button-secondary button-small" onClick={() => void signOut()}>Sign out</button></>
+            ? <button className="button button-secondary button-small" onClick={() => void signOut()}>Sign out</button>
             : viewer
               ? <><span>{viewer.displayName}</span><button className="button button-secondary button-small" onClick={() => void signOut()}>Sign out</button></>
               : <Link href="/login">Join / sign in</Link>)}

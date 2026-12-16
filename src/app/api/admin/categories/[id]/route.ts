@@ -2,8 +2,15 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { apiError, parseJson, protectWrite, requireSession } from "@/lib/http";
 import { db } from "@/lib/db";
+import { isDirectAudioUrl } from "@/lib/audio";
 
-const schema = z.object({ title: z.string().trim().min(2).max(80), description: z.string().trim().max(180) });
+const schema = z.object({
+  title: z.string().trim().min(2).max(80),
+  description: z.string().trim().max(180),
+  musicUrl: z.string().trim().url().max(1000).nullable(),
+}).refine((value) => value.musicUrl === null || isDirectAudioUrl(value.musicUrl), {
+  message: "Use a direct HTTPS audio-file link.",
+});
 type Context = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: NextRequest, context: Context) {
@@ -15,7 +22,11 @@ export async function PATCH(request: NextRequest, context: Context) {
   if (!z.string().uuid().safeParse(id).success) return apiError("Category was not found.", 404);
   const input = await parseJson(request, schema);
   if (!input) return apiError("Category title or description is invalid.");
-  const { error, count } = await db.from("categories").update(input, { count: "exact" }).eq("id", id);
+  const { error, count } = await db.from("categories").update({
+    title: input.title,
+    description: input.description,
+    music_url: input.musicUrl,
+  }, { count: "exact" }).eq("id", id);
   if (error || count === 0) return apiError("Category could not be updated.", 404);
   return NextResponse.json({ ok: true });
 }

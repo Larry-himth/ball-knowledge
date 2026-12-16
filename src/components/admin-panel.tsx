@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 type Nominee = { id: string; name: string; photo_url: string | null; citation: string };
-type Category = { id: string; title: string; description: string; sort_order: number; nominees: Nominee[] };
+type Category = { id: string; title: string; description: string; music_url: string | null; sort_order: number; nominees: Nominee[] };
 type SettingsForm = {
   votingDeadline: string;
   revealAt: string;
@@ -343,6 +343,17 @@ export function AdminPanel() {
     }
   }
 
+  async function signOutAdmin() {
+    setMessage("");
+    try {
+      await request("/api/admin/logout", "POST");
+      window.dispatchEvent(new CustomEvent("rant-session-change", { detail: { user: null } }));
+      window.location.assign("/control-room");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Sign out could not be completed.");
+    }
+  }
+
   async function saveSettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const payload: Record<string, unknown> = {
@@ -500,14 +511,7 @@ export function AdminPanel() {
           <div className="toolbar">{turnout.unfinished.length ? turnout.unfinished.map((name) => <span className="notice" key={name}>{name}</span>) : <span className="muted">Everyone has finished voting.</span>}</div>
         </>}
       </section>
-      <button className="button button-secondary" onClick={() => void (async () => {
-        await action(async () => {
-          await request("/api/admin/logout", "POST");
-          const response = await fetch("/api/session");
-          const session = await response.json();
-          window.dispatchEvent(new CustomEvent("rant-session-change", { detail: { user: session.user } }));
-        }, "Signed out.");
-      })()}>Sign out</button>
+      <button className="button button-secondary" onClick={() => void signOutAdmin()}>Sign out</button>
     </div>
   );
 }
@@ -519,7 +523,7 @@ function CategoryAdmin({
   index: number;
   total: number;
   onMove: (index: number, direction: -1 | 1) => Promise<void>;
-  onUpdate: (patch: { title: string; description: string }) => void;
+  onUpdate: (patch: { title: string; description: string; musicUrl: string | null }) => void;
   onDelete: () => void;
   draft: { name: string; photoUrl: string; citation: string };
   setDraft: (draft: { name: string; photoUrl: string; citation: string }) => void;
@@ -530,6 +534,7 @@ function CategoryAdmin({
 }) {
   const [title, setTitle] = useState(category.title);
   const [description, setDescription] = useState(category.description);
+  const [musicUrl, setMusicUrl] = useState(category.music_url ?? "");
   const [orderBusy, setOrderBusy] = useState(false);
   async function move(direction: -1 | 1) {
     setOrderBusy(true);
@@ -548,8 +553,14 @@ function CategoryAdmin({
       <div className="inline-form">
         <div className="field"><label>Title</label><input className="input" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={80} /></div>
         <div className="field"><label>Description</label><input className="input" value={description} onChange={(event) => setDescription(event.target.value)} maxLength={180} /></div>
-        <button className="button button-secondary button-small" onClick={() => onUpdate({ title, description })}>Save</button>
       </div>
+      <AudioUpload multiple={false} label={`Upload song for ${category.title}`} onUpload={setMusicUrl} />
+      <div className="field">
+        <label htmlFor={`category-song-${category.id}`}>Category song URL</label>
+        <input id={`category-song-${category.id}`} className="input" type="url" inputMode="url" placeholder="https://example.com/song.mp3" value={musicUrl} onChange={(event) => setMusicUrl(event.target.value)} />
+        <span className="muted small">This track fades in when a voter opens this category.</span>
+      </div>
+      <button className="button button-secondary button-small" onClick={() => onUpdate({ title, description, musicUrl: musicUrl.trim() || null })}>Save category</button>
       <h3 style={{ margin: "20px 0 8px" }}>Nominees ({category.nominees.length})</h3>
       {category.nominees.map((nominee) => {
         const values = editing[nominee.id] ?? { name: nominee.name, photoUrl: nominee.photo_url ?? "", citation: nominee.citation };

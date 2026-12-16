@@ -22,7 +22,7 @@ A private, mobile-first awards ballot for a friends' group chat. Voters register
    ```
 
 3. Create a Supabase project. In **Project Settings → API**, copy the project URL and the `service_role` key. Keep the key private.
-4. In the Supabase SQL Editor, run the migrations in order: `202612160001_initial_schema.sql`, `202612160002_nominee_photo_storage.sql`, `202612160003_ceremony_audio_settings.sql`, then `202612160004_ceremony_audio_playlist.sql`. Optionally run `supabase/seed.sql` for example categories and nominees.
+4. In the Supabase SQL Editor, run the migrations in order: `202612160001_initial_schema.sql`, `202612160002_nominee_photo_storage.sql`, `202612160003_ceremony_audio_settings.sql`, `202612160004_ceremony_audio_playlist.sql`, then `202612160005_category_audio.sql`. Optionally run `supabase/seed.sql` for example categories and nominees.
 5. Copy `.env.example` to `.env.local` and set:
    - `SUPABASE_URL`: your Supabase project URL.
    - `SUPABASE_SERVER_KEY`: the server-only service-role key or a Supabase secret key. Do not use a publishable key.
@@ -37,7 +37,7 @@ A private, mobile-first awards ballot for a friends' group chat. Voters register
 
    Visit `http://localhost:3000/control-room`, sign in with `ADMIN_PASSWORD`, set a group access code, create categories and nominees, and set the deadline and reveal time. Share the group code with voters. Voters register at `/login`.
 
-The Supabase free tier may pause an inactive project; the first request after inactivity can take longer. Admin can drag an image into the nominee photo box or choose a local image file. JPEG, PNG, and WebP files up to 15 MB are resized to at most 1200 pixels and converted to WebP in the browser before upload (4 MB upload limit). Admins can also drag-and-drop or select audio files in Event Settings: MP3, M4A, AAC, WAV, OGG, OPUS, or WebM, up to 4 MB per file. Audio files are uploaded by authenticated server routes into a private playback bucket; only signed-in voters receive temporary playback URLs, and the service-role key remains server-only. Direct HTTPS audio-file links are supported too.
+The Supabase free tier may pause an inactive project; the first request after inactivity can take longer. Admin can drag an image into the nominee photo box or choose a local image file. JPEG, PNG, and WebP files up to 15 MB are resized to at most 1200 pixels and converted to WebP in the browser before upload (4 MB upload limit). Admins can also drag-and-drop or select audio files in Event Settings or attach a song to each category: MP3, M4A, AAC, WAV, OGG, OPUS, or WebM, up to 4 MB per file. Audio files are uploaded by authenticated server routes into a private playback bucket; only signed-in voters receive temporary playback URLs, and the service-role key remains server-only. Direct HTTPS audio-file links are supported too.
 
 ### Local troubleshooting
 
@@ -53,7 +53,7 @@ The migration enables row-level security and revokes direct table/function acces
 
 If you change the schema, create a new migration rather than editing a migration already applied to a deployed database. Never commit `.env.local`, service keys, or the real admin password.
 
-The timed results ceremony starts automatically: nominee cards stay on screen for about eight seconds, the final nominee gets a longer suspense beat, and each winner remains on screen for about twelve seconds. Admins can maintain an ordered playlist of background tracks and add separate drum-roll and winner-reveal cues. The hidden player starts the playlist for authenticated voters across the site, advances to the next track automatically, and stops when the voter signs out or their session expires. Track names and player controls are not shown to voters. Use uploaded files or direct HTTPS links to audio files; Spotify, SoundCloud, and YouTube page links are not direct audio and cannot play invisibly in the background. Browsers and mobile operating systems can block autoplay until the visitor has interacted with the site; the player retries after interaction, but no website can override that browser policy. The ceremony timing never waits for audio. There is no mute/unmute control; admins can pause or resume the visual presentation.
+The timed results ceremony starts automatically: nominee cards stay on screen for about eight seconds, the final nominee gets a longer suspense beat, and each winner remains on screen for about twelve seconds. Admins can maintain an ordered playlist of background tracks, attach a song to each category, and add separate drum-roll and winner-reveal cues. The voter-side player fades between the ambient playlist and the selected category's song, advances ambient tracks automatically, and stops on admin pages or when the voter signs out or their session expires. Voters can mute or unmute playback using the control at the bottom of the page. Use uploaded files or direct HTTPS links to audio files; Spotify, SoundCloud, and YouTube page links are not direct audio and cannot play invisibly in the background. Browsers and mobile operating systems can block autoplay until the visitor has interacted with the site; the player retries after interaction, but no website can override that browser policy. The ceremony timing never waits for audio.
 
 ## Deploy to Vercel
 
