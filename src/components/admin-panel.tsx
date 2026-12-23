@@ -2,8 +2,8 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 
-type Nominee = { id: string; name: string; photo_url: string | null; citation: string };
-type Category = { id: string; title: string; description: string; music_url: string | null; sort_order: number; nominees: Nominee[] };
+type Person = { id: string; name: string; photo_url: string | null };
+type Category = { id: string; title: string; description: string; music_url: string | null; sort_order: number };
 type SettingsForm = {
   votingDeadline: string;
   revealAt: string;
@@ -280,16 +280,16 @@ export function AdminPanel() {
     votingOpenOverride: "scheduled", revealOverride: "scheduled", groupAccessCode: "", hasGroupAccessCode: false,
   });
   const [categories, setCategories] = useState<Category[]>([]);
+  const [people, setPeople] = useState<Person[]>([]);
   const [turnout, setTurnout] = useState<Turnout | null>(null);
   const [newCategory, setNewCategory] = useState({ title: "", description: "" });
-  const [newNominees, setNewNominees] = useState<Record<string, { name: string; photoUrl: string; citation: string }>>({});
-  const [editing, setEditing] = useState<Record<string, { name: string; photoUrl: string; citation: string }>>({});
+  const [newPerson, setNewPerson] = useState({ name: "", photoUrl: "" });
 
   async function load() {
     try {
       await request("/api/admin/session");
       setSignedIn(true);
-      const [settingsData, categoryData, turnoutData] = await Promise.all([
+      const [settingsData, categoryData, peopleData, turnoutData] = await Promise.all([
         request<{
           votingDeadline: string | null;
           revealAt: string | null;
@@ -302,6 +302,7 @@ export function AdminPanel() {
           hasGroupAccessCode: boolean;
         }>("/api/admin/settings"),
         request<{ categories: Category[] }>("/api/admin/categories"),
+        request<{ people: Person[] }>("/api/admin/people"),
         request<Turnout>("/api/admin/turnout"),
       ]);
       setSettings({
@@ -318,6 +319,7 @@ export function AdminPanel() {
         hasGroupAccessCode: settingsData.hasGroupAccessCode,
       });
       setCategories(categoryData.categories);
+      setPeople(peopleData.people);
       setTurnout(turnoutData);
       setSignedIn(true);
     } catch (error) {
@@ -378,13 +380,12 @@ export function AdminPanel() {
     }, "Category created.");
   }
 
-  async function createNominee(event: FormEvent<HTMLFormElement>, categoryId: string) {
+  async function createPerson(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const values = newNominees[categoryId] ?? { name: "", photoUrl: "", citation: "" };
     await action(async () => {
-      await request("/api/admin/nominees", "POST", { ...values, categoryId });
-      setNewNominees((current) => ({ ...current, [categoryId]: { name: "", photoUrl: "", citation: "" } }));
-    }, "Nominee added.");
+      await request("/api/admin/people", "POST", newPerson);
+      setNewPerson({ name: "", photoUrl: "" });
+    }, "Person added to every category.");
   }
 
   async function moveCategory(index: number, direction: -1 | 1) {
@@ -465,8 +466,8 @@ export function AdminPanel() {
       </section>
 
       <section className="card admin-section">
-        <h2>Categories & nominees</h2>
-        <p className="muted small">Deleting a category or nominee that already has votes is blocked. Photo URLs should point to optimized, publicly accessible images.</p>
+        <h2>Categories</h2>
+        <p className="muted small">People on the shared list below are automatically available in every category. Categories and people with saved votes cannot be deleted.</p>
         <form className="inline-form" onSubmit={(event) => void createCategory(event)}>
           <div className="field"><label htmlFor="new-category">New category</label><input id="new-category" className="input" placeholder="Rant of the Year" value={newCategory.title} onChange={(event) => setNewCategory({ ...newCategory, title: event.target.value })} required /></div>
           <div className="field"><label htmlFor="new-category-desc">Short description</label><input id="new-category-desc" className="input" placeholder="Optional" value={newCategory.description} onChange={(event) => setNewCategory({ ...newCategory, description: event.target.value })} /></div>
@@ -486,15 +487,37 @@ export function AdminPanel() {
                   void action(() => request(`/api/admin/categories/${category.id}`, "DELETE"), "Category deleted.");
                 }
               }}
-              draft={newNominees[category.id] ?? { name: "", photoUrl: "", citation: "" }}
-              setDraft={(draft) => setNewNominees((current) => ({ ...current, [category.id]: draft }))}
-              onCreateNominee={(event) => void createNominee(event, category.id)}
-              editing={editing}
-              setEditing={setEditing}
-              onAction={action}
             />
           ))}
           {!categories.length && <p className="muted">Add the first category above.</p>}
+        </div>
+      </section>
+
+      <section className="card admin-section">
+        <h2>People · shared nominees</h2>
+        <p className="muted small">Add each person once. Voters can choose any person in every category. A person with saved votes cannot be removed.</p>
+        <form className="inline-form" onSubmit={(event) => void createPerson(event)}>
+          <div className="field">
+            <label htmlFor="new-person-name">Person name</label>
+            <input id="new-person-name" className="input" value={newPerson.name} onChange={(event) => setNewPerson({ ...newPerson, name: event.target.value })} maxLength={60} required />
+          </div>
+          <PhotoPicker label="Person photo" value={newPerson.photoUrl} onChange={(photoUrl) => setNewPerson({ ...newPerson, photoUrl })} />
+          <button className="button button-primary">Add person</button>
+        </form>
+        <div className="grid" style={{ marginTop: 16 }}>
+          {people.map((person) => (
+            <PersonAdmin
+              key={person.id}
+              person={person}
+              onSave={(values) => void action(() => request(`/api/admin/people/${person.id}`, "PATCH", values), "Person updated across categories.")}
+              onDelete={() => {
+                if (window.confirm(`Remove ${person.name} from all categories?`)) {
+                  void action(() => request(`/api/admin/people/${person.id}`, "DELETE"), "Person removed.");
+                }
+              }}
+            />
+          ))}
+          {!people.length && <p className="muted">Add people above. Everyone added will be available in every category.</p>}
         </div>
       </section>
 
@@ -517,7 +540,7 @@ export function AdminPanel() {
 }
 
 function CategoryAdmin({
-  category, index, total, onMove, onUpdate, onDelete, draft, setDraft, onCreateNominee, editing, setEditing, onAction,
+  category, index, total, onMove, onUpdate, onDelete,
 }: {
   category: Category;
   index: number;
@@ -525,12 +548,6 @@ function CategoryAdmin({
   onMove: (index: number, direction: -1 | 1) => Promise<void>;
   onUpdate: (patch: { title: string; description: string; musicUrl: string | null }) => void;
   onDelete: () => void;
-  draft: { name: string; photoUrl: string; citation: string };
-  setDraft: (draft: { name: string; photoUrl: string; citation: string }) => void;
-  onCreateNominee: (event: FormEvent<HTMLFormElement>) => void;
-  editing: Record<string, { name: string; photoUrl: string; citation: string }>;
-  setEditing: React.Dispatch<React.SetStateAction<Record<string, { name: string; photoUrl: string; citation: string }>>>;
-  onAction: (run: () => Promise<unknown>, success: string) => Promise<void>;
 }) {
   const [title, setTitle] = useState(category.title);
   const [description, setDescription] = useState(category.description);
@@ -561,39 +578,34 @@ function CategoryAdmin({
         <span className="muted small">This track fades in when a voter opens this category.</span>
       </div>
       <button className="button button-secondary button-small" onClick={() => onUpdate({ title, description, musicUrl: musicUrl.trim() || null })}>Save category</button>
-      <h3 style={{ margin: "20px 0 8px" }}>Nominees ({category.nominees.length})</h3>
-      {category.nominees.map((nominee) => {
-        const values = editing[nominee.id] ?? { name: nominee.name, photoUrl: nominee.photo_url ?? "", citation: nominee.citation };
-        return <div key={nominee.id} className="notice" style={{ background: "var(--surface)" }}>
-          <div className="inline-form">
-            <div className="field"><label>Name</label><input className="input" value={values.name} onChange={(event) => setEditing((current) => ({ ...current, [nominee.id]: { ...values, name: event.target.value } }))} /></div>
-            <div className="field"><label>Citation</label><input className="input" value={values.citation} onChange={(event) => setEditing((current) => ({ ...current, [nominee.id]: { ...values, citation: event.target.value } }))} /></div>
-          </div>
-          <PhotoPicker
-            label={`Photo for ${nominee.name}`}
-            value={values.photoUrl}
-            onChange={(photoUrl) => setEditing((current) => ({ ...current, [nominee.id]: { ...values, photoUrl } }))}
-          />
-          <div className="toolbar">
-            <button className="button button-secondary button-small" onClick={() => void onAction(() => request(`/api/admin/nominees/${nominee.id}`, "PATCH", values), "Nominee updated.")}>Save nominee</button>
-            <button className="button button-danger button-small" onClick={() => {
-              if (window.confirm(`Remove ${nominee.name}? This is only possible if they have no votes.`)) {
-                void onAction(() => request(`/api/admin/nominees/${nominee.id}`, "DELETE"), "Nominee removed.");
-              }
-            }}>Remove</button>
-          </div>
-        </div>;
-      })}
-      <form className="inline-form" onSubmit={onCreateNominee}>
-        <div className="field"><label>Add nominee</label><input className="input" placeholder="Name" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} required /></div>
-        <div className="field"><label>One-line citation</label><input className="input" placeholder="Why they’re nominated" value={draft.citation} onChange={(event) => setDraft({ ...draft, citation: event.target.value })} /></div>
-        <PhotoPicker
-          label={`Photo for new nominee in ${category.title}`}
-          value={draft.photoUrl}
-          onChange={(photoUrl) => setDraft({ ...draft, photoUrl })}
-        />
-        <button className="button button-primary button-small">Add nominee</button>
-      </form>
+    </article>
+  );
+}
+
+function PersonAdmin({
+  person,
+  onSave,
+  onDelete,
+}: {
+  person: Person;
+  onSave: (values: { name: string; photoUrl: string }) => void;
+  onDelete: () => void;
+}) {
+  const [name, setName] = useState(person.name);
+  const [photoUrl, setPhotoUrl] = useState(person.photo_url ?? "");
+  return (
+    <article className="notice">
+      <div className="inline-form">
+        <div className="field">
+          <label htmlFor={`person-name-${person.id}`}>Name</label>
+          <input id={`person-name-${person.id}`} className="input" value={name} onChange={(event) => setName(event.target.value)} maxLength={60} />
+        </div>
+      </div>
+      <PhotoPicker label={`Photo for ${person.name}`} value={photoUrl} onChange={setPhotoUrl} />
+      <div className="toolbar">
+        <button className="button button-secondary button-small" onClick={() => onSave({ name, photoUrl })}>Save person</button>
+        <button className="button button-danger button-small" onClick={onDelete}>Remove from all categories</button>
+      </div>
     </article>
   );
 }

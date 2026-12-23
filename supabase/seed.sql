@@ -5,12 +5,12 @@ values
   ('00000000-0000-4000-8000-000000000003', 'Biggest Bottler', 'So close, and yet so spectacularly not.', 2)
 on conflict (id) do nothing;
 
-insert into public.nominees (id, category_id, name, citation)
+insert into public.people (id, name)
 values
-  ('00000000-0000-4000-8000-000000000011', '00000000-0000-4000-8000-000000000001', 'Sample Nominee A', 'A truly unforgettable group-chat monologue.'),
-  ('00000000-0000-4000-8000-000000000012', '00000000-0000-4000-8000-000000000001', 'Sample Nominee B', 'The receipts were presented with confidence.'),
-  ('00000000-0000-4000-8000-000000000021', '00000000-0000-4000-8000-000000000002', 'Sample Nominee C', 'Bold prediction. Questionable evidence.'),
-  ('00000000-0000-4000-8000-000000000022', '00000000-0000-4000-8000-000000000002', 'Sample Nominee D', 'A hill they were very willing to die on.'),
-  ('00000000-0000-4000-8000-000000000031', '00000000-0000-4000-8000-000000000003', 'Sample Nominee E', 'The finish line was right there.'),
-  ('00000000-0000-4000-8000-000000000032', '00000000-0000-4000-8000-000000000003', 'Sample Nominee F', 'A late-game twist nobody asked for.')
+  ('00000000-0000-4000-8000-000000000101', 'Sample Nominee A'),
+  ('00000000-0000-4000-8000-000000000102', 'Sample Nominee B'),
+  ('00000000-0000-4000-8000-000000000103', 'Sample Nominee C'),
+  ('00000000-0000-4000-8000-000000000104', 'Sample Nominee D'),
+  ('00000000-0000-4000-8000-000000000105', 'Sample Nominee E'),
+  ('00000000-0000-4000-8000-000000000106', 'Sample Nominee F')
 on conflict (id) do nothing;
