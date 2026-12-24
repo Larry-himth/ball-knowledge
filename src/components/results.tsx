@@ -184,8 +184,18 @@ function Ceremony({ categories }: { categories: ResultCategory[] }) {
             </article>
           ) : (
             <div className="nominee-awaiting" key={category.id}>
-              <span className="envelope-icon" aria-hidden="true">✦</span>
-              <p>{category.nominees.length ? "The nominees are waiting in the wings." : "No nominees were listed for this category."}</p>
+              {category.nominees.length ? (
+                <>
+                  <div className="sealed-envelope" aria-hidden="true"><span className="sealed-envelope-flap" /><span className="sealed-envelope-seal">✦</span></div>
+                  <p>The envelope is sealed.</p>
+                  <p className="small">{category.nominees.length} nominee{category.nominees.length === 1 ? "" : "s"} inside</p>
+                </>
+              ) : (
+                <>
+                  <span className="envelope-icon" aria-hidden="true">✦</span>
+                  <p>No nominees were listed for this category.</p>
+                </>
+              )}
             </div>
           )}
         </div>
@@ -193,7 +203,12 @@ function Ceremony({ categories }: { categories: ResultCategory[] }) {
         <div className="winner-spotlight" key={`winner-${category.id}`}>
           <div className="winner-light" aria-hidden="true" />
           <div className="winner-reveal-content">
-            <div className="winner-reveal-kicker">THE ENVELOPE IS OPEN</div>
+             <div className="opened-envelope" aria-hidden="true">
+               <span className="opened-envelope-back" />
+               <span className="opened-envelope-flap" />
+               <span className="opened-envelope-front" />
+             </div>
+             <div className="winner-reveal-kicker">THE ENVELOPE IS OPEN</div>
             {category.tied && <p className="notice">It’s a tie — we have co-winners!</p>}
             {category.winners.length ? category.winners.map((winner, winnerIndex) => (
               <article className="winner-reveal-card" key={winner.id} style={{ animationDelay: `${winnerIndex * 180}ms` }}>

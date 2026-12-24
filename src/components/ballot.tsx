@@ -33,7 +33,11 @@ export function Ballot() {
     const result = await response.json();
     if (response.ok) {
       setData(result);
-      setDrafts(Object.fromEntries(result.myVotes.map((vote: BallotData["myVotes"][number]) => [vote.categoryId, vote.nomineeId])));
+      const savedVotes: Record<string, string> = {};
+      for (const vote of result.myVotes as BallotData["myVotes"]) {
+        savedVotes[vote.categoryId] = vote.nomineeId;
+      }
+      setDrafts(savedVotes);
     } else setMessage(result.error ?? "The ballot could not be loaded.");
     const session = await fetch("/api/session").then((res) => res.json());
     setViewer(session.user?.role === "voter");
@@ -48,6 +52,7 @@ export function Ballot() {
 
   const submitted = useMemo(() => new Set(data?.myVotes.map((vote) => vote.categoryId) ?? []), [data]);
   const selectedCategory = data?.categories.find((category) => category.id === selectedCategoryId);
+  const selectedCategoryIndex = data?.categories.findIndex((category) => category.id === selectedCategoryId) ?? -1;
 
   function openCategory(categoryId: string) {
     setSelectedCategoryId(categoryId);
@@ -59,6 +64,12 @@ export function Ballot() {
     setSelectedCategoryId(null);
     setConfirming(null);
     window.dispatchEvent(new CustomEvent("rant-category-audio", { detail: null }));
+  }
+
+  function openNextCategory() {
+    const nextCategory = data?.categories[selectedCategoryIndex + 1];
+    if (nextCategory) openCategory(nextCategory.id);
+    else closeCategory();
   }
 
   async function save(category: Category) {
@@ -108,10 +119,11 @@ export function Ballot() {
     );
   }
 
-  const currentVote = data.myVotes.find((vote) => vote.categoryId === selectedCategory.id)?.nomineeId;
-  const hasChanged = currentVote && drafts[selectedCategory.id] !== currentVote;
-  const canChange = !currentVote || data.allowVoteChanges;
-  const selected = selectedCategory.nominees.find((nominee) => nominee.id === drafts[selectedCategory.id]);
+  const currentVoteId = data.myVotes.find((vote) => vote.categoryId === selectedCategory.id)?.nomineeId;
+  const draftId = drafts[selectedCategory.id] ?? "";
+  const hasChanged = Boolean(currentVoteId && draftId !== currentVoteId);
+  const canChange = !currentVoteId || data.allowVoteChanges;
+  const selected = selectedCategory.nominees.find((nominee) => nominee.id === draftId);
 
   return (
     <>
@@ -120,6 +132,7 @@ export function Ballot() {
         <div className="eyebrow">{submitted.size} of {data.categories.length} categories voted</div>
         <h2 style={{ margin: "8px 0" }}>{selectedCategory.title}</h2>
         {selectedCategory.description && <p className="muted">{selectedCategory.description}</p>}
+        <p className="muted small">Choose one person. The person with the most votes in this category wins.</p>
         {!viewer && <p className="small"><Link href="/login" style={{ color: "var(--gold)" }}>Register or sign in</Link> before submitting a vote.</p>}
         {!data.votingOpen && <p className="muted small">Ballot submissions are closed. Results remain hidden until the scheduled reveal.</p>}
         {viewer && !data.allowVoteChanges && <p className="muted small">Saved votes are locked and cannot be changed.</p>}
@@ -132,22 +145,25 @@ export function Ballot() {
               key={nominee.id}
               className="nominee-option"
               type="button"
-              aria-pressed={drafts[selectedCategory.id] === nominee.id}
+              aria-pressed={draftId === nominee.id}
               disabled={!canChange || !data.votingOpen}
-              onClick={() => { setDrafts((value) => ({ ...value, [selectedCategory.id]: nominee.id })); setConfirming(selectedCategory.id); }}
+              onClick={() => {
+                setDrafts((value) => ({ ...value, [selectedCategory.id]: nominee.id }));
+                setConfirming(selectedCategory.id);
+              }}
             >
               <NomineePhoto nominee={nominee} />
               <span><strong>{nominee.name}</strong>{nominee.citation && <span className="muted small" style={{ display: "block" }}>{nominee.citation}</span>}</span>
-              {currentVote === nominee.id && <span className="muted small" style={{ marginLeft: "auto" }}>Your pick</span>}
+              {currentVoteId === nominee.id && <span className="muted small" style={{ marginLeft: "auto" }}>Your pick</span>}
             </button>
           ))}
           {!selectedCategory.nominees.length && <p className="muted small">No nominees have been added yet.</p>}
         </div>
-        {confirming === selectedCategory.id && selected && data.votingOpen && canChange && (
+        {confirming === selectedCategory.id && data.votingOpen && canChange && (
           <div className="notice">
-            <strong>Confirm your pick:</strong> {selected.name}
+            <strong>Confirm your pick:</strong> {selected?.name ?? "Choose one nominee."}
             <div className="row-actions" style={{ marginTop: 12 }}>
-              <button className="button button-primary button-small" disabled={busy === selectedCategory.id || !viewer} onClick={() => void save(selectedCategory)}>
+              <button className="button button-primary button-small" disabled={busy === selectedCategory.id || !viewer || !selected} onClick={() => void save(selectedCategory)}>
                 {busy === selectedCategory.id ? "Saving…" : "Confirm vote"}
               </button>
               <button className="button button-secondary button-small" onClick={() => setConfirming(null)}>Not yet</button>
@@ -155,6 +171,15 @@ export function Ballot() {
           </div>
         )}
         {submitted.has(selectedCategory.id) && !hasChanged && <p className="small" style={{ color: "var(--gold)" }}>✓ Vote saved</p>}
+        {submitted.has(selectedCategory.id) && !hasChanged && (
+          <div className="row-actions">
+            {selectedCategoryIndex < data.categories.length - 1
+              ? <button className="button button-primary button-small" type="button" onClick={openNextCategory}>
+                  Next category: {data.categories[selectedCategoryIndex + 1].title} →
+                </button>
+              : <button className="button button-primary button-small" type="button" onClick={closeCategory}>Finish ballot · All categories</button>}
+          </div>
+        )}
       </section>
     </>
   );

@@ -8,7 +8,7 @@ A private, mobile-first awards ballot for a friends' group chat. Voters register
 - Supabase is accessed only from server code with the service-role key. Do not add a `NEXT_PUBLIC_` prefix to that key.
 - Signed, seven-day, `httpOnly`, `SameSite=Strict` session cookies are used for voters and the single admin. `SESSION_SECRET` signs sessions and hashes IPs before storing rate-limit buckets.
 - PINs and group access codes are bcrypt-hashed. Display names have a database-enforced case-insensitive unique key.
-- Database constraints enforce one vote per voter/category and that the nominee belongs to the selected category. A database trigger also enforces voting deadlines and the vote-change setting. Voted categories and people cannot be deleted.
+- Database constraints enforce one vote per voter/category and that each nominee belongs to the selected category. A database trigger enforces voting deadlines and the vote-change setting. Voted categories and people cannot be deleted.
 - The results handler is dynamic, disables caching, and refuses to query or return results until the reveal time or the explicit admin reveal override. The admin turnout API returns only category turnout counts and names of voters who are not finished; it never returns nominee selections.
 - Mutations require a same-origin request and use a database-backed per-IP rate limiter.
 
@@ -22,7 +22,7 @@ A private, mobile-first awards ballot for a friends' group chat. Voters register
    ```
 
 3. Create a Supabase project. In **Project Settings → API**, copy the project URL and the `service_role` key. Keep the key private.
-4. In the Supabase SQL Editor, run the migrations in order: `202612160001_initial_schema.sql`, `202612160002_nominee_photo_storage.sql`, `202612160003_ceremony_audio_settings.sql`, `202612160004_ceremony_audio_playlist.sql`, `202612160005_category_audio.sql`, then `202612240001_shared_people.sql`. Optionally run `supabase/seed.sql` for example categories and nominees.
+4. In the Supabase SQL Editor, run the migrations in order: `202612160001_initial_schema.sql`, `202612160002_nominee_photo_storage.sql`, `202612160003_ceremony_audio_settings.sql`, `202612160004_ceremony_audio_playlist.sql`, `202612160005_category_audio.sql`, `202612240001_shared_people.sql`, `202612240002_multi_nominee_voting.sql`, then `202612240003_single_nominee_voting.sql`. Optionally run `supabase/seed.sql` for example categories and nominees.
 5. Copy `.env.example` to `.env.local` and set:
    - `SUPABASE_URL`: your Supabase project URL.
    - `SUPABASE_SERVER_KEY`: the server-only service-role key or a Supabase secret key. Do not use a publishable key.
@@ -72,7 +72,7 @@ Vercel free tier and Supabase free tier are suitable for a small private event. 
 2. Set the group access code, voting deadline, and results reveal time. Both datetime inputs are interpreted and labeled as **Africa/Kampala (EAT, UTC+3)**. The reveal can be scheduled after the deadline.
 3. Add and order categories, then add the people voters can choose from. Each person is automatically made available in every category; add people before inviting voters.
 4. Leave voting on **Follow deadline** to use the scheduled close, or manually open/close it with the voting override. The database enforces the final open/closed state.
-5. Choose whether voters can change a saved selection. The unique database constraint still permits only one current vote per voter/category.
+5. Choose whether voters can change a saved vote. Voters choose one person per category. Results show every nominee ranked by total votes, with the highest tally winning (ties share the award).
 6. Use **Turnout** to see registered count, category completion counts, and names of voters who have not finished. Selection privacy is maintained for admins.
 7. At the scheduled reveal, `/results` unlocks automatically. To start early, set **Reveal results now**. The ceremony reveals a category's nominees first, then its winner; the recap includes winners, turnout, the most dominant winner, and the closest race. Winner cards can be shared or downloaded from the recap.
 

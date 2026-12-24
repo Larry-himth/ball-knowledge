@@ -47,7 +47,7 @@ export default async function HomePage() {
       </div>
       <section className="grid grid-two">
         <div className="card"><h3>One vote per category</h3><p className="muted small">Pick your nominee in every category. If changes are allowed, you can update your choice before voting closes.</p></div>
-        <div className="card"><h3>Then, the ceremony</h3><p className="muted small">No live tally. No spoilers. The results unlock at the scheduled reveal, one envelope at a time.</p></div>
+        <div className="card"><h3>Then, the ceremony</h3><p className="muted small">The results unlock at the scheduled reveal, one envelope at a time.</p></div>
       </section>
     </>
   );

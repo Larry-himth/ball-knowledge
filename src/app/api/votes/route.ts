@@ -11,7 +11,7 @@ export async function POST(request: NextRequest) {
   const auth = await requireSession(request, "voter");
   if ("response" in auth) return auth.response;
   const input = await parseJson(request, schema);
-  if (!input) return apiError("Choose a valid nominee.");
+  if (!input) return apiError("Choose one nominee.");
 
   const settings = await getSettings();
   if (!votingIsOpen(settings)) return apiError("Voting is closed.", 403);
