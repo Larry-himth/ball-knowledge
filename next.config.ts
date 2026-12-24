@@ -1,7 +1,12 @@
-import type { NextConfig } from "next";
+// import type { NextConfig } from "next";
 
-const nextConfig: NextConfig = {
-  poweredByHeader: false,
-};
+// const nextConfig: NextConfig = {
+//   poweredByHeader: false,
+// };
 
-export default nextConfig;
+// export default nextConfig;
+
+import { defineCloudflareConfig } from "@opennextjs/cloudflare";
+
+export default defineCloudflareConfig();
+
