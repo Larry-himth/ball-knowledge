@@ -1,15 +1,15 @@
-create table public.people (
+create table if not exists public.people (
   id uuid primary key default gen_random_uuid(),
   name text not null,
   photo_url text,
   created_at timestamptz not null default now()
 );
 
-create unique index people_name_ci_unique
+create unique index if not exists people_name_ci_unique
   on public.people (lower(btrim(name)));
 
 alter table public.nominees
-  add column person_id uuid references public.people(id) on delete cascade;
+  add column if not exists person_id uuid references public.people(id) on delete cascade;
 
 insert into public.people (name, photo_url)
 select distinct on (lower(btrim(name)))
@@ -75,7 +75,7 @@ where not exists (
 alter table public.nominees
   alter column person_id set not null;
 
-create unique index nominees_category_person_unique
+create unique index if not exists nominees_category_person_unique
   on public.nominees (category_id, person_id);
 
 alter table public.people enable row level security;
@@ -96,6 +96,7 @@ begin
 end;
 $$;
 
+drop trigger if exists categories_add_existing_people on public.categories;
 create trigger categories_add_existing_people
 after insert on public.categories
 for each row execute function public.add_people_to_new_category();
@@ -114,6 +115,7 @@ begin
 end;
 $$;
 
+drop trigger if exists people_add_to_all_categories on public.people;
 create trigger people_add_to_all_categories
 after insert on public.people
 for each row execute function public.add_person_to_all_categories();
@@ -132,6 +134,7 @@ begin
 end;
 $$;
 
+drop trigger if exists people_sync_nominees on public.people;
 create trigger people_sync_nominees
 after update of name, photo_url on public.people
 for each row execute function public.sync_person_to_nominees();
