@@ -2,6 +2,7 @@
 
 import { toBlob } from "html-to-image";
 import { useEffect, useRef, useState } from "react";
+import { LoadingSkeleton } from "@/components/loading-skeleton";
 
 type ResultNominee = {
   id: string;
@@ -79,7 +80,7 @@ function WinnerShare({ category, nominee }: { category: ResultCategory; nominee:
         <p>{category.tied ? "CO-WINNER" : "THE WINNER"} · {nominee.percentage}% of votes</p>
       </div>
       <button className="button button-secondary button-small" onClick={() => void share()}>Share winner card</button>
-      {message && <p className="muted small" role="status">{message}</p>}
+      {message && <p className={`small ${message.startsWith("Could not") ? "notice-error" : "photo-upload-success"}`} role={message.startsWith("Could not") ? "alert" : "status"}>{message}</p>}
     </>
   );
 }
@@ -292,11 +293,9 @@ export function Results() {
     void load();
   }, []);
 
-  if (!data) return error ? <p className="notice notice-error" role="alert">{error}</p> : (
-    <section className="card" role="status">
-      {!event ? <p>Checking the envelopes…</p> : <><h2>Still under wraps.</h2><p className="muted">The results are locked until the scheduled reveal{event.revealAt ? ` at ${new Intl.DateTimeFormat("en", { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Kampala" }).format(new Date(event.revealAt))} EAT` : ""}.</p></>}
-    </section>
-  );
+  if (!data) return error ? <p className="notice notice-error" role="alert">{error}</p> : !event
+    ? <LoadingSkeleton />
+    : <section className="card" role="status"><h2>Still under wraps.</h2><p className="muted">The results are locked until the scheduled reveal{event.revealAt ? ` at ${new Intl.DateTimeFormat("en", { dateStyle: "long", timeStyle: "short", timeZone: "Africa/Kampala" }).format(new Date(event.revealAt))} EAT` : ""}.</p></section>;
 
   return (
     <div className="grid" style={{ gap: 18 }}>

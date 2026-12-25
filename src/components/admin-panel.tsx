@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { LoadingSkeleton } from "@/components/loading-skeleton";
 
 type Person = { id: string; name: string; photo_url: string | null };
 type Category = { id: string; title: string; description: string; music_url: string | null; sort_order: number };
@@ -113,7 +115,7 @@ function PhotoPicker({ value, onChange, label }: { value: string; onChange: (val
           {busy ? "Uploading…" : value ? "Change photo" : "Choose photo"}
         </button>
       </div>
-      {message && <span className={`small ${message === "Photo uploaded." ? "photo-upload-success" : "notice-error"}`} role="status">{message}</span>}
+      {message && <span className={`small ${busy ? "muted" : message === "Photo uploaded." ? "photo-upload-success" : "notice-error"}`} role={busy ? "status" : message === "Photo uploaded." ? "status" : "alert"}>{message}</span>}
       <div className="field photo-url-field">
         <label htmlFor={`photo-url-${fieldId}`}>Or use an image URL</label>
         <input
@@ -275,6 +277,9 @@ function AdminLogin({ onLogin }: { onLogin: () => void }) {
 export function AdminPanel() {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [message, setMessage] = useState("");
+  const [messageKind, setMessageKind] = useState<"success" | "error">("success");
+  const [dashboardLoading, setDashboardLoading] = useState(true);
+  const [confirmDialog, setConfirmDialog] = useState<{ title: string; description: string; confirmLabel: string; confirmVariant?: "primary" | "danger"; onConfirm: () => void } | null>(null);
   const [settings, setSettings] = useState<SettingsForm>({
     votingDeadline: "", revealAt: "", ceremonyMusicTracks: [], ceremonyMusicUrlDraft: "", ceremonyDrumRollUrl: "", ceremonyWinnerSoundUrl: "", allowVoteChanges: true,
     votingOpenOverride: "scheduled", revealOverride: "scheduled", groupAccessCode: "", hasGroupAccessCode: false,
@@ -286,6 +291,7 @@ export function AdminPanel() {
   const [newPerson, setNewPerson] = useState({ name: "", photoUrl: "" });
 
   async function load() {
+    setDashboardLoading(true);
     try {
       await request("/api/admin/session");
       setSignedIn(true);
@@ -322,13 +328,16 @@ export function AdminPanel() {
       setPeople(peopleData.people);
       setTurnout(turnoutData);
       setSignedIn(true);
+      setDashboardLoading(false);
     } catch (error) {
       if (error instanceof RequestError && error.status === 401) {
         setSignedIn(false);
       } else {
         setSignedIn((current) => current ?? false);
+        setMessageKind("error");
         setMessage(error instanceof Error ? error.message : "Dashboard could not be loaded.");
       }
+      setDashboardLoading(false);
     }
   }
 
@@ -338,10 +347,13 @@ export function AdminPanel() {
     setMessage("");
     try {
       await run();
+      setMessageKind("success");
       setMessage(success);
       await load();
     } catch (error) {
+      setMessageKind("error");
       setMessage(error instanceof Error ? error.message : "The action could not be completed.");
+      await load();
     }
   }
 
@@ -352,6 +364,7 @@ export function AdminPanel() {
       window.dispatchEvent(new CustomEvent("rant-session-change", { detail: { user: null } }));
       window.location.assign("/control-room");
     } catch (error) {
+      setMessageKind("error");
       setMessage(error instanceof Error ? error.message : "Sign out could not be completed.");
     }
   }
@@ -397,12 +410,16 @@ export function AdminPanel() {
     await action(() => request("/api/admin/categories", "PATCH", { ids: next.map((category) => category.id) }), "Category order saved.");
   }
 
-  if (signedIn === null) return <p className="notice">Loading dashboard…</p>;
-  if (!signedIn) return <><AdminLogin onLogin={() => void load()} />{message && <p className="notice notice-error" role="alert">{message}</p>}</>;
+  if (signedIn === null || (signedIn && dashboardLoading)) return <LoadingSkeleton variant="dashboard" />;
+  if (!signedIn) return <><AdminLogin onLogin={() => {
+    setMessageKind("success");
+    setMessage("Admin signed in successfully.");
+    void load();
+  }} />{message && <p className={`notice ${messageKind === "error" ? "notice-error" : "notice-success"}`} role={messageKind === "error" ? "alert" : "status"}>{message}</p>}</>;
 
   return (
     <div className="grid" style={{ marginTop: 22 }}>
-      {message && <p className="notice" role="status">{message}</p>}
+      {message && <p className={`notice ${messageKind === "error" ? "notice-error" : "notice-success"}`} role={messageKind === "error" ? "alert" : "status"}>{message}</p>}
       <section className="card admin-section">
         <div className="section-heading" style={{ marginTop: 0 }}><div><h2>Event settings</h2><p className="muted small">All scheduled times use Africa/Kampala (EAT, UTC+3).</p></div></div>
         <form onSubmit={saveSettings}>
@@ -482,11 +499,13 @@ export function AdminPanel() {
               total={categories.length}
               onMove={moveCategory}
               onUpdate={(patch) => void action(() => request(`/api/admin/categories/${category.id}`, "PATCH", patch), "Category updated.")}
-              onDelete={() => {
-                if (window.confirm(`Delete “${category.title}”? This is only possible if it has no votes.`)) {
-                  void action(() => request(`/api/admin/categories/${category.id}`, "DELETE"), "Category deleted.");
-                }
-              }}
+              onDelete={() => setConfirmDialog({
+                title: "Delete category?",
+                description: `Delete “${category.title}”? This is only possible if it has no votes.`,
+                confirmLabel: "Delete category",
+                confirmVariant: "danger",
+                onConfirm: () => { void action(() => request(`/api/admin/categories/${category.id}`, "DELETE"), "Category deleted."); },
+              })}
             />
           ))}
           {!categories.length && <p className="muted">Add the first category above.</p>}
@@ -510,11 +529,13 @@ export function AdminPanel() {
               key={person.id}
               person={person}
               onSave={(values) => void action(() => request(`/api/admin/people/${person.id}`, "PATCH", values), "Person updated across categories.")}
-              onDelete={() => {
-                if (window.confirm(`Remove ${person.name} from all categories?`)) {
-                  void action(() => request(`/api/admin/people/${person.id}`, "DELETE"), "Person removed.");
-                }
-              }}
+              onDelete={() => setConfirmDialog({
+                title: "Remove person?",
+                description: `Remove ${person.name} from all categories?`,
+                confirmLabel: "Remove person",
+                confirmVariant: "danger",
+                onConfirm: () => { void action(() => request(`/api/admin/people/${person.id}`, "DELETE"), "Person removed."); },
+              })}
             />
           ))}
           {!people.length && <p className="muted">Add people above. Everyone added will be available in every category.</p>}
@@ -535,6 +556,16 @@ export function AdminPanel() {
         </>}
       </section>
       <button className="button button-secondary" onClick={() => void signOutAdmin()}>Sign out</button>
+      {confirmDialog && <ConfirmDialog
+        title={confirmDialog.title}
+        confirmLabel={confirmDialog.confirmLabel}
+        confirmVariant={confirmDialog.confirmVariant}
+        onConfirm={() => {
+          confirmDialog.onConfirm();
+          setConfirmDialog(null);
+        }}
+        onCancel={() => setConfirmDialog(null)}
+      >{confirmDialog.description}</ConfirmDialog>}
     </div>
   );
 }

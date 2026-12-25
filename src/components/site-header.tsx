@@ -76,10 +76,11 @@ export function SiteHeader() {
           <Link href="/categories">Ballot</Link>
           <Link href="/results">Results</Link>
           {sessionLoaded && (viewer?.role === "admin"
-            ? <button className="button button-secondary button-small" onClick={() => void signOut()}>Sign out</button>
+            ? <><Link href="/control-room">Admin dashboard</Link><button className="button button-secondary button-small" onClick={() => void signOut()}>Sign out</button></>
             : viewer
               ? <><span>{viewer.displayName}</span><button className="button button-secondary button-small" onClick={() => void signOut()}>Sign out</button></>
-              : <Link href="/login">Join / sign in</Link>)}
+              : null)}
+          {sessionLoaded && <Link href="/login">{viewer ? "Sign in" : "Join / sign in"}</Link>}
           <label className="sr-only" htmlFor="theme-choice">Color theme</label>
           <select id="theme-choice" className="theme-select" value={theme} onChange={(event) => changeTheme(event.target.value as Theme)}>
             <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>

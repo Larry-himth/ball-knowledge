@@ -96,7 +96,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .textarea { min-height: 82px; resize: vertical; }
 .notice { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-muted); margin: 12px 0; }
 .notice-error { border-color: var(--danger); color: var(--danger); }
-.notice-success { border-color: var(--gold); }
+.notice-success { border-color: var(--gold); color: var(--gold); }
+.dialog-backdrop { position: fixed; z-index: 50; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(0, 0, 0, .58); }
+.confirm-dialog { width: min(100%, 460px); padding: 24px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.confirm-dialog h2 { margin: 0 0 10px; }
+.confirm-dialog .row-actions { margin-top: 20px; }
+.skeleton-page { display: grid; gap: 16px; }
+.skeleton-dashboard { margin-top: 22px; }
+.skeleton-line, .skeleton-card { position: relative; overflow: hidden; background: var(--surface-muted); border-radius: 10px; }
+.skeleton-line { width: 100%; height: 14px; margin: 10px 0; }
+.skeleton-line-short { width: 38%; }
+.skeleton-line-title { width: min(60%, 420px); height: 38px; margin: 0 0 8px; }
+.skeleton-card { min-height: 100px; padding: 16px; border: 1px solid var(--line); }
+.skeleton-card::after, .skeleton-line::after { position: absolute; inset: 0; content: ""; transform: translateX(-100%); background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--surface) 70%, transparent), transparent); animation: skeleton-shimmer 1.4s infinite; }
+.photo-upload-success { color: var(--gold); }
+@keyframes skeleton-shimmer { to { transform: translateX(100%); } }
 .gold-card { background: linear-gradient(140deg, var(--gold-wash), var(--surface)); border: 1px solid var(--gold); }
 .gold-card .winner-label { color: var(--gold); font-size: 12px; font-weight: 900; letter-spacing: .12em; }
 .results-nominee { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }

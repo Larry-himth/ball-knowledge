@@ -28,6 +28,7 @@ export function AuthForm() {
       const result = await response.json();
       if (!response.ok) setMessage(result.error ?? "Could not sign in.");
       else {
+        window.sessionStorage.setItem("rant-auth-feedback", "You’re signed in and ready to vote.");
         window.dispatchEvent(new CustomEvent("rant-session-change", {
           detail: { user: { role: "voter", displayName: result.user.displayName } },
         }));

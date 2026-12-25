@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { LoadingSkeleton } from "@/components/loading-skeleton";
 
 type Nominee = { id: string; name: string; photo_url: string | null; citation: string };
 type Category = { id: string; title: string; description: string; nominees: Nominee[] };
@@ -21,26 +23,44 @@ function NomineePhoto({ nominee }: { nominee: Nominee }) {
 
 export function Ballot() {
   const [data, setData] = useState<BallotData | null>(null);
-  const [viewer, setViewer] = useState(false);
+  const [viewer, setViewer] = useState<boolean | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [confirming, setConfirming] = useState<string | null>(null);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+  const [messageKind, setMessageKind] = useState<"success" | "error">("success");
 
   async function load() {
-    const response = await fetch("/api/categories");
-    const result = await response.json();
-    if (response.ok) {
-      setData(result);
-      const savedVotes: Record<string, string> = {};
-      for (const vote of result.myVotes as BallotData["myVotes"]) {
-        savedVotes[vote.categoryId] = vote.nomineeId;
+    try {
+      const response = await fetch("/api/categories");
+      const result = await response.json();
+      const sessionResponse = await fetch("/api/session", { cache: "no-store" });
+      if (!sessionResponse.ok) throw new Error("Your sign-in status could not be checked.");
+      const session = await sessionResponse.json();
+      const signedInAsVoter = session.user?.role === "voter";
+      setViewer(signedInAsVoter);
+      if (response.ok) {
+        setData(result);
+        const savedVotes: Record<string, string> = {};
+        for (const vote of result.myVotes as BallotData["myVotes"]) {
+          savedVotes[vote.categoryId] = vote.nomineeId;
+        }
+        setDrafts(savedVotes);
+        const authFeedback = window.sessionStorage.getItem("rant-auth-feedback");
+        if (authFeedback && signedInAsVoter) {
+          window.sessionStorage.removeItem("rant-auth-feedback");
+          setMessageKind("success");
+          setMessage(authFeedback);
+        }
+      } else {
+        setMessageKind("error");
+        setMessage(result.error ?? "The ballot could not be loaded.");
       }
-      setDrafts(savedVotes);
-    } else setMessage(result.error ?? "The ballot could not be loaded.");
-    const session = await fetch("/api/session").then((res) => res.json());
-    setViewer(session.user?.role === "voter");
+    } catch {
+      setMessageKind("error");
+      setMessage("The ballot could not be loaded. Please try again.");
+    }
   }
 
   useEffect(() => {
@@ -85,25 +105,32 @@ export function Ballot() {
         body: JSON.stringify({ categoryId: category.id, nomineeId }),
       });
       const result = await response.json();
-      if (!response.ok) setMessage(result.error ?? "Your vote could not be saved.");
+      if (!response.ok) {
+        setMessageKind("error");
+        setMessage(result.error ?? "Your vote could not be saved.");
+      }
       else {
         setConfirming(null);
+        setMessageKind("success");
         setMessage(`Your pick for “${category.title}” is locked in.`);
         await load();
       }
     } catch {
+      setMessageKind("error");
       setMessage("The server could not be reached. Please try again.");
     } finally {
       setBusy(null);
     }
   }
 
-  if (!data) return <p className="notice" role="status">{message || "Loading the ballot…"}</p>;
+  if (!data || viewer === null) return message
+    ? <p className="notice notice-error" role="alert">{message}</p>
+    : <LoadingSkeleton />;
 
   if (!selectedCategory) {
     return (
       <>
-        {message && <p className="notice" role="status">{message}</p>}
+        {message && <p className={`notice ${messageKind === "error" ? "notice-error" : "notice-success"}`} role={messageKind === "error" ? "alert" : "status"}>{message}</p>}
         <div className="grid">
           {data.categories.map((category, index) => (
             <button key={category.id} type="button" className="card category-card category-choice" onClick={() => openCategory(category.id)}>
@@ -137,7 +164,7 @@ export function Ballot() {
         {!data.votingOpen && <p className="muted small">Ballot submissions are closed. Results remain hidden until the scheduled reveal.</p>}
         {viewer && !data.allowVoteChanges && <p className="muted small">Saved votes are locked and cannot be changed.</p>}
       </section>
-      {message && <p className="notice" role="status">{message}</p>}
+      {message && <p className={`notice ${messageKind === "error" ? "notice-error" : "notice-success"}`} role={messageKind === "error" ? "alert" : "status"}>{message}</p>}
       <section className="card category-card">
         <div className="nominee-grid">
           {selectedCategory.nominees.map((nominee) => (
@@ -159,16 +186,16 @@ export function Ballot() {
           ))}
           {!selectedCategory.nominees.length && <p className="muted small">No nominees have been added yet.</p>}
         </div>
-        {confirming === selectedCategory.id && data.votingOpen && canChange && (
-          <div className="notice">
-            <strong>Confirm your pick:</strong> {selected?.name ?? "Choose one nominee."}
-            <div className="row-actions" style={{ marginTop: 12 }}>
-              <button className="button button-primary button-small" disabled={busy === selectedCategory.id || !viewer || !selected} onClick={() => void save(selectedCategory)}>
-                {busy === selectedCategory.id ? "Saving…" : "Confirm vote"}
-              </button>
-              <button className="button button-secondary button-small" onClick={() => setConfirming(null)}>Not yet</button>
-            </div>
-          </div>
+        {confirming === selectedCategory.id && data.votingOpen && canChange && selected && (
+          <ConfirmDialog
+            title="Confirm your vote"
+            confirmLabel={busy === selectedCategory.id ? "Saving…" : "Confirm vote"}
+            confirmDisabled={busy === selectedCategory.id || !viewer}
+            onConfirm={() => void save(selectedCategory)}
+            onCancel={() => setConfirming(null)}
+          >
+            Your pick for {selectedCategory.title} is <strong>{selected.name}</strong>. You can only change it if voting changes are allowed.
+          </ConfirmDialog>
         )}
         {submitted.has(selectedCategory.id) && !hasChanged && <p className="small" style={{ color: "var(--gold)" }}>✓ Vote saved</p>}
         {submitted.has(selectedCategory.id) && !hasChanged && (
