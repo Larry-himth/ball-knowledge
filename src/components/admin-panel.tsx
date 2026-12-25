@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
+import { notifyToast } from "@/lib/notifications";
 
 type Person = { id: string; name: string; photo_url: string | null };
 type Category = { id: string; title: string; description: string; music_url: string | null; sort_order: number };
@@ -49,6 +50,10 @@ function PhotoPicker({ value, onChange, label }: { value: string; onChange: (val
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    if (!busy && message) notifyToast(message, message === "Photo uploaded." ? "success" : "error");
+  }, [busy, message]);
 
   async function upload(file?: File) {
     if (!file) return;
@@ -136,6 +141,10 @@ function AudioUpload({ label, onUpload, multiple = true }: { label: string; onUp
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    if (!busy && message) notifyToast(message, message.endsWith("uploaded.") ? "success" : "error");
+  }, [busy, message]);
 
   async function upload(files: FileList | File[]) {
     const selected = Array.from(files);
@@ -245,20 +254,19 @@ async function request<T = Record<string, unknown>>(path: string, method = "GET"
 }
 
 function AdminLogin({ onLogin }: { onLogin: () => void }) {
-  const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
-    setMessage("");
     const form = new FormData(event.currentTarget);
     try {
       await request("/api/admin/login", "POST", { password: form.get("password") });
       window.dispatchEvent(new CustomEvent("rant-session-change", { detail: { user: { role: "admin" } } }));
       onLogin();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not sign in.");
+      notifyToast(error instanceof Error ? error.message : "Could not sign in.", "error");
     } finally {
       setBusy(false);
     }
@@ -267,8 +275,7 @@ function AdminLogin({ onLogin }: { onLogin: () => void }) {
   return <section className="card" style={{ maxWidth: 480 }}>
     <h2>Admin sign in</h2>
     <form onSubmit={submit}>
-      <div className="field"><label htmlFor="admin-password">Admin password</label><input id="admin-password" className="input" type="password" name="password" autoComplete="current-password" required /></div>
-      {message && <p className="notice notice-error" role="alert">{message}</p>}
+      <div className="field"><label htmlFor="admin-password">Admin password</label><div className="password-field"><input id="admin-password" className="input" type={showPassword ? "text" : "password"} name="password" autoComplete="current-password" required /><button type="button" className="password-toggle" aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)}>{showPassword ? "Hide" : "Show"}</button></div></div>
       <button className="button button-primary" disabled={busy}>{busy ? "Checking…" : "Open dashboard"}</button>
     </form>
   </section>;
@@ -342,6 +349,17 @@ export function AdminPanel() {
   }
 
   useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    const handleSessionChange = (event: Event) => {
+      const { user } = (event as CustomEvent<{ user: { role: "admin" | "voter" } | null }>).detail;
+      if (!user || user.role !== "admin") setSignedIn(false);
+    };
+    window.addEventListener("rant-session-change", handleSessionChange);
+    return () => window.removeEventListener("rant-session-change", handleSessionChange);
+  }, []);
+  useEffect(() => {
+    if (message) notifyToast(message, messageKind);
+  }, [message, messageKind]);
 
   async function action(run: () => Promise<unknown>, success: string) {
     setMessage("");
@@ -354,18 +372,6 @@ export function AdminPanel() {
       setMessageKind("error");
       setMessage(error instanceof Error ? error.message : "The action could not be completed.");
       await load();
-    }
-  }
-
-  async function signOutAdmin() {
-    setMessage("");
-    try {
-      await request("/api/admin/logout", "POST");
-      window.dispatchEvent(new CustomEvent("rant-session-change", { detail: { user: null } }));
-      window.location.assign("/control-room");
-    } catch (error) {
-      setMessageKind("error");
-      setMessage(error instanceof Error ? error.message : "Sign out could not be completed.");
     }
   }
 
@@ -411,15 +417,14 @@ export function AdminPanel() {
   }
 
   if (signedIn === null || (signedIn && dashboardLoading)) return <LoadingSkeleton variant="dashboard" />;
-  if (!signedIn) return <><AdminLogin onLogin={() => {
+  if (!signedIn) return <AdminLogin onLogin={() => {
     setMessageKind("success");
     setMessage("Admin signed in successfully.");
     void load();
-  }} />{message && <p className={`notice ${messageKind === "error" ? "notice-error" : "notice-success"}`} role={messageKind === "error" ? "alert" : "status"}>{message}</p>}</>;
+  }} />;
 
   return (
     <div className="grid" style={{ marginTop: 22 }}>
-      {message && <p className={`notice ${messageKind === "error" ? "notice-error" : "notice-success"}`} role={messageKind === "error" ? "alert" : "status"}>{message}</p>}
       <section className="card admin-section">
         <div className="section-heading" style={{ marginTop: 0 }}><div><h2>Event settings</h2><p className="muted small">All scheduled times use Africa/Kampala (EAT, UTC+3).</p></div></div>
         <form onSubmit={saveSettings}>
@@ -555,7 +560,6 @@ export function AdminPanel() {
           <div className="toolbar">{turnout.unfinished.length ? turnout.unfinished.map((name) => <span className="notice" key={name}>{name}</span>) : <span className="muted">Everyone has finished voting.</span>}</div>
         </>}
       </section>
-      <button className="button button-secondary" onClick={() => void signOutAdmin()}>Sign out</button>
       {confirmDialog && <ConfirmDialog
         title={confirmDialog.title}
         confirmLabel={confirmDialog.confirmLabel}

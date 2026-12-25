@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
+import { notifyToast } from "@/lib/notifications";
 
 type Nominee = { id: string; name: string; photo_url: string | null; citation: string };
 type Category = { id: string; title: string; description: string; nominees: Nominee[] };
@@ -69,6 +70,9 @@ export function Ballot() {
       window.dispatchEvent(new CustomEvent("rant-category-audio", { detail: null }));
     };
   }, []);
+  useEffect(() => {
+    if (message) notifyToast(message, messageKind);
+  }, [message, messageKind]);
 
   const submitted = useMemo(() => new Set(data?.myVotes.map((vote) => vote.categoryId) ?? []), [data]);
   const selectedCategory = data?.categories.find((category) => category.id === selectedCategoryId);
@@ -130,7 +134,6 @@ export function Ballot() {
   if (!selectedCategory) {
     return (
       <>
-        {message && <p className={`notice ${messageKind === "error" ? "notice-error" : "notice-success"}`} role={messageKind === "error" ? "alert" : "status"}>{message}</p>}
         <div className="grid">
           {data.categories.map((category, index) => (
             <button key={category.id} type="button" className="card category-card category-choice" onClick={() => openCategory(category.id)}>
@@ -164,7 +167,6 @@ export function Ballot() {
         {!data.votingOpen && <p className="muted small">Ballot submissions are closed. Results remain hidden until the scheduled reveal.</p>}
         {viewer && !data.allowVoteChanges && <p className="muted small">Saved votes are locked and cannot be changed.</p>}
       </section>
-      {message && <p className={`notice ${messageKind === "error" ? "notice-error" : "notice-success"}`} role={messageKind === "error" ? "alert" : "status"}>{message}</p>}
       <section className="card category-card">
         <div className="nominee-grid">
           {selectedCategory.nominees.map((nominee) => (

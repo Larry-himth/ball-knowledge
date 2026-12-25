@@ -3,6 +3,7 @@
 import { toBlob } from "html-to-image";
 import { useEffect, useRef, useState } from "react";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
+import { notifyToast } from "@/lib/notifications";
 
 type ResultNominee = {
   id: string;
@@ -46,6 +47,9 @@ function ordinal(place: number): string {
 function WinnerShare({ category, nominee }: { category: ResultCategory; nominee: ResultNominee }) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [message, setMessage] = useState("");
+  useEffect(() => {
+    if (message) notifyToast(message, message.startsWith("Could not") ? "error" : "success");
+  }, [message]);
 
   async function share() {
     if (!cardRef.current) return;
@@ -80,7 +84,6 @@ function WinnerShare({ category, nominee }: { category: ResultCategory; nominee:
         <p>{category.tied ? "CO-WINNER" : "THE WINNER"} · {nominee.percentage}% of votes</p>
       </div>
       <button className="button button-secondary button-small" onClick={() => void share()}>Share winner card</button>
-      {message && <p className={`small ${message.startsWith("Could not") ? "notice-error" : "photo-upload-success"}`} role={message.startsWith("Could not") ? "alert" : "status"}>{message}</p>}
     </>
   );
 }
@@ -270,6 +273,10 @@ export function Results() {
   const [event, setEvent] = useState<{ revealAt: string | null; resultsRevealed: boolean } | null>(null);
   const [mode, setMode] = useState<"ceremony" | "recap">("ceremony");
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (error) notifyToast(error, "error");
+  }, [error]);
 
   useEffect(() => {
     async function load() {

@@ -2,17 +2,17 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { notifyToast } from "@/lib/notifications";
 
 export function AuthForm() {
   const [mode, setMode] = useState<"register" | "login">("register");
-  const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showPin, setShowPin] = useState(false);
   const router = useRouter();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
-    setMessage("");
     const form = new FormData(event.currentTarget);
     const payload = {
       displayName: form.get("displayName"),
@@ -26,7 +26,7 @@ export function AuthForm() {
         body: JSON.stringify(payload),
       });
       const result = await response.json();
-      if (!response.ok) setMessage(result.error ?? "Could not sign in.");
+      if (!response.ok) notifyToast(result.error ?? "Could not sign in.", "error");
       else {
         window.sessionStorage.setItem("rant-auth-feedback", "You’re signed in and ready to vote.");
         window.dispatchEvent(new CustomEvent("rant-session-change", {
@@ -36,7 +36,7 @@ export function AuthForm() {
         router.refresh();
       }
     } catch {
-      setMessage("The server could not be reached. Please try again.");
+      notifyToast("The server could not be reached. Please try again.", "error");
     } finally {
       setBusy(false);
     }
@@ -50,9 +50,8 @@ export function AuthForm() {
       </div>
       <form onSubmit={submit}>
         <div className="field"><label htmlFor="displayName">Display name</label><input id="displayName" name="displayName" className="input" autoComplete="nickname" minLength={2} maxLength={32} required /></div>
-        <div className="field"><label htmlFor="pin">Four-digit PIN</label><input id="pin" name="pin" className="input" type="password" inputMode="numeric" pattern="[0-9]{4}" minLength={4} maxLength={4} autoComplete={mode === "register" ? "new-password" : "current-password"} required /></div>
+        <div className="field"><label htmlFor="pin">Four-digit PIN</label><div className="password-field"><input id="pin" name="pin" className="input" type={showPin ? "text" : "password"} inputMode="numeric" pattern="[0-9]{4}" minLength={4} maxLength={4} autoComplete={mode === "register" ? "new-password" : "current-password"} required /><button type="button" className="password-toggle" aria-pressed={showPin} onClick={() => setShowPin((visible) => !visible)}>{showPin ? "Hide" : "Show"}</button></div></div>
         {mode === "register" && <div className="field"><label htmlFor="accessCode">Group access code</label><input id="accessCode" name="accessCode" className="input" autoComplete="off" required /></div>}
-        {message && <p className="notice notice-error" role="alert">{message}</p>}
         <button className="button button-primary" type="submit" disabled={busy}>{busy ? "Please wait…" : mode === "register" ? "Create my ballot" : "Sign in"}</button>
       </form>
       {mode === "register" && <p className="muted small">Keep your PIN safe; you’ll need it to sign in on another device.</p>}

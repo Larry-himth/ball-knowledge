@@ -2,16 +2,22 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import type { ToastKind } from "@/lib/notifications";
+import { notifyToast } from "@/lib/notifications";
 
 type Theme = "system" | "light" | "dark";
 type Viewer = { role: "admin" | "voter"; displayName?: string } | null;
+type Toast = { message: string; kind: ToastKind };
 
 export function SiteHeader() {
   const [viewer, setViewer] = useState<Viewer>(null);
   const [theme, setTheme] = useState<Theme>("system");
-  const [authMessage, setAuthMessage] = useState("");
+  const [toast, setToast] = useState<Toast | null>(null);
   const [sessionLoaded, setSessionLoaded] = useState(false);
   const sessionChanged = useRef(false);
+  const toastTimer = useRef<number | null>(null);
+  const router = useRouter();
 
   useEffect(() => {
     setTheme((localStorage.getItem("rant-awards-theme") as Theme) || "system");
@@ -22,6 +28,13 @@ export function SiteHeader() {
       setSessionLoaded(true);
     };
     window.addEventListener("rant-session-change", updateSession);
+    const showToast = (event: Event) => {
+      const { message, kind } = (event as CustomEvent<Toast>).detail;
+      setToast({ message, kind });
+      if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
+      toastTimer.current = window.setTimeout(() => setToast(null), 5000);
+    };
+    window.addEventListener("rant-toast", showToast);
     fetch("/api/session")
       .then((response) => response.json())
       .then((data) => {
@@ -31,7 +44,11 @@ export function SiteHeader() {
         if (!sessionChanged.current) setViewer(null);
       })
       .finally(() => setSessionLoaded(true));
-    return () => window.removeEventListener("rant-session-change", updateSession);
+    return () => {
+      window.removeEventListener("rant-session-change", updateSession);
+      window.removeEventListener("rant-toast", showToast);
+      if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
+    };
   }, []);
 
   useEffect(() => {
@@ -51,7 +68,6 @@ export function SiteHeader() {
   }
 
   async function signOut() {
-    setAuthMessage("");
     try {
       const isAdmin = viewer?.role === "admin";
       const endpoint = isAdmin ? "/api/admin/logout" : "/api/auth/logout";
@@ -59,13 +75,15 @@ export function SiteHeader() {
       if (!response.ok) throw new Error("Sign out could not be completed.");
       setViewer(null);
       window.dispatchEvent(new CustomEvent("rant-session-change", { detail: { user: null } }));
-      window.location.assign(isAdmin ? "/control-room" : "/login");
+      notifyToast("You’ve signed out.", "success");
+      router.replace(isAdmin ? "/control-room" : "/login");
     } catch (error) {
-      setAuthMessage(error instanceof Error ? error.message : "Sign out could not be completed.");
+      notifyToast(error instanceof Error ? error.message : "Sign out could not be completed.", "error");
     }
   }
 
   return (
+    <>
     <header className="topbar">
       <div className="page-shell topbar-inner">
         <Link href="/" className="brand" aria-label="Rant Awards home">
@@ -75,19 +93,28 @@ export function SiteHeader() {
         <nav className="nav-links" aria-label="Main navigation">
           <Link href="/categories">Ballot</Link>
           <Link href="/results">Results</Link>
-          {sessionLoaded && (viewer?.role === "admin"
-            ? <><Link href="/control-room">Admin dashboard</Link><button className="button button-secondary button-small" onClick={() => void signOut()}>Sign out</button></>
-            : viewer
-              ? <><span>{viewer.displayName}</span><button className="button button-secondary button-small" onClick={() => void signOut()}>Sign out</button></>
-              : null)}
-          {sessionLoaded && <Link href="/login">{viewer ? "Sign in" : "Join / sign in"}</Link>}
+          {sessionLoaded && (viewer
+            ? <>
+                {viewer.role === "admin" && <Link href="/control-room">Admin dashboard</Link>}
+                <details className="account-menu">
+                  <summary>{viewer.role === "admin" ? "Admin" : viewer.displayName}</summary>
+                  <div className="account-menu-dropdown">
+                    <button type="button" onClick={() => void signOut()}>Sign out</button>
+                  </div>
+                </details>
+              </>
+            : <Link href="/login">Join / sign in</Link>)}
           <label className="sr-only" htmlFor="theme-choice">Color theme</label>
           <select id="theme-choice" className="theme-select" value={theme} onChange={(event) => changeTheme(event.target.value as Theme)}>
             <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
           </select>
         </nav>
       </div>
-      {authMessage && <div className="page-shell small" role="status" style={{ color: "var(--danger)", paddingBottom: 8 }}>{authMessage}</div>}
     </header>
+    {toast && <div className={`toast toast-${toast.kind}`} role={toast.kind === "error" ? "alert" : "status"} aria-live={toast.kind === "error" ? "assertive" : "polite"}>
+      <span>{toast.message}</span>
+      <button type="button" aria-label="Dismiss notification" onClick={() => setToast(null)}>×</button>
+    </div>}
+    </>
   );
 }
